@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Protocol
 
 from app.config import get_settings
-from app.extraction.errors import ProviderError
+from app.extraction.errors import ProviderConfig, ProviderError
 
 SAMPLES_DIR = Path(__file__).parents[1] / "samples"
 
@@ -71,8 +71,18 @@ class FakeProvider:
         return ProviderResult(raw=copy.deepcopy(answer), model="fake")
 
 
+def extraction_available() -> bool:
+    """False when Gemini is chosen but has no key: upload then answers 503 (D57)."""
+    settings = get_settings()
+    return settings.extraction_provider == "fake" or settings.gemini_api_key is not None
+
+
 def get_provider() -> Provider:
     settings = get_settings()
     if settings.extraction_provider == "fake":
         return FakeProvider(delay_seconds=settings.fake_provider_delay_seconds)
-    raise NotImplementedError("The Gemini provider arrives in task 3.3.")
+    if settings.gemini_api_key is None:
+        raise ProviderConfig("GEMINI_API_KEY is not set")
+    from app.extraction.gemini import GeminiProvider  # imports the SDK, which is slow
+
+    return GeminiProvider(settings.gemini_api_key.get_secret_value(), settings.gemini_model)

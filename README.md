@@ -62,6 +62,18 @@ extraction should find in `<name>.expected.json`. They are made by a script and 
 uv run --directory backend python -m scripts.make_samples
 ```
 
+To measure extraction against them (accuracy per field, warnings, whether the prompt-injection
+line in bl-2 changed the carrier, seconds per call):
+
+```
+uv run --directory backend python -m scripts.eval                     # fake provider
+uv run --directory backend python -m scripts.eval --provider gemini   # 3 live calls, needs GEMINI_API_KEY
+```
+
+Live extraction uses Gemini when `EXTRACTION_PROVIDER=gemini` (the default outside local) and
+`GEMINI_API_KEY` is set; `GEMINI_MODEL` picks the model. Without a key, upload answers 503 and
+shipments can still be added by hand.
+
 Python tools are run as `python -m <tool>`: Windows Smart App Control can block the
 unsigned `.exe` launchers that uv generates.
 

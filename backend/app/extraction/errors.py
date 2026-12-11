@@ -28,6 +28,11 @@ class QuotaExhausted(ProviderError):
     """The provider's daily quota is used up. Retrying today will not help."""
 
 
+class ProviderConfig(ProviderError):
+    """The provider refused the request itself (bad key, bad request, unknown model), or no
+    key is set. Retrying cannot help until someone fixes the settings."""
+
+
 _AFTER = " You can try again, or enter the shipment by hand."
 ERROR_MESSAGES = {
     "rate_limited": "The extraction service was busy every time we asked." + _AFTER,
@@ -36,6 +41,8 @@ ERROR_MESSAGES = {
     "invalid_output": "The extraction did not return usable fields." + _AFTER,
     "quota_exhausted": "Today's free extraction quota is used up. Try again tomorrow, "
     "or enter the shipment by hand.",
+    "provider_config": "Live extraction is not set up correctly right now. "
+    "You can enter the shipment by hand.",
     "too_many_attempts": "The extraction was interrupted too many times." + _AFTER,
     "internal": "Something went wrong on our side." + _AFTER,
 }

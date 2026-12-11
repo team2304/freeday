@@ -6,7 +6,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from pypdf import PdfWriter
 
 from app.config import Settings, get_settings
@@ -14,9 +14,12 @@ from app.extraction import (
     PROMPT_VERSION,
     ExtractedFields,
     FakeProvider,
+    GeminiProvider,
     InvalidOutput,
+    ProviderConfig,
     QuotaExhausted,
     Transient,
+    extraction_available,
     get_provider,
     validate,
 )
@@ -276,8 +279,49 @@ def test_get_provider_gives_the_fake_with_the_configured_delay(monkeypatch):
     assert provider.delay_seconds == 1.5
 
 
-def test_gemini_is_not_built_yet(monkeypatch):
+def test_get_provider_gives_gemini_with_the_key_and_model(monkeypatch):
     monkeypatch.setattr(get_settings(), "extraction_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr("k" * 39))
+    monkeypatch.setattr(get_settings(), "gemini_model", "gemini-test")
 
-    with pytest.raises(NotImplementedError):
+    provider = get_provider()
+
+    assert isinstance(provider, GeminiProvider)
+    assert provider.model == "gemini-test"
+
+
+def test_gemini_without_a_key_is_a_configuration_error(monkeypatch):
+    monkeypatch.setattr(get_settings(), "extraction_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
+
+    assert extraction_available() is False
+    with pytest.raises(ProviderConfig):
         get_provider()
+
+
+def test_extraction_is_available_with_the_fake_or_a_key(monkeypatch):
+    monkeypatch.setattr(get_settings(), "extraction_provider", "fake")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
+    assert extraction_available() is True
+
+    monkeypatch.setattr(get_settings(), "extraction_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr("k" * 39))
+    assert extraction_available() is True
+
+
+def test_the_gemini_settings_have_safe_defaults(monkeypatch):
+    for name in ("GEMINI_API_KEY", "GEMINI_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings(_env_file=None)
+
+    assert settings.gemini_api_key is None
+    assert settings.gemini_model == "gemini-3.5-flash-lite"
+
+
+def test_the_key_is_kept_out_of_the_settings_repr(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-key-value-123")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.gemini_api_key.get_secret_value() == "secret-key-value-123"
+    assert "secret-key-value-123" not in repr(settings)

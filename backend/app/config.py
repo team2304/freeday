@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     extraction_provider: Literal["fake", "gemini"] | None = None
     # Local only: makes the fake provider slow, to kill a worker mid-job (crash drill).
     fake_provider_delay_seconds: float = Field(default=0, ge=0, le=600)
+    # From AI Studio. Unset: live extraction is off and upload answers 503 (D57).
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     @field_validator("invite_codes", mode="before")
     @classmethod

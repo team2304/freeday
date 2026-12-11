@@ -6,10 +6,12 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 from pypdf import PdfWriter
 from sqlalchemy import func, select, update
 
 from app import caps, documents, jobs
+from app.config import get_settings
 from app.models import Document, ExtractionJob, User
 
 SAMPLES = Path(__file__).parents[1] / "app" / "samples"
@@ -180,6 +182,28 @@ def test_uploading_needs_an_invite(alice, db_session, enqueued):
     }
     assert count(db_session, Document) == 0
     assert enqueued == []
+
+
+def test_without_a_gemini_key_upload_is_unavailable(carol, db_session, enqueued, monkeypatch):
+    monkeypatch.setattr(get_settings(), "extraction_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
+
+    response = upload(carol, pdf())
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "Live extraction is not available right now. You can add shipments by hand."
+    }
+    assert count(db_session, Document) == 0
+    assert count(db_session, ExtractionJob) == 0
+    assert enqueued == []
+
+
+def test_with_a_gemini_key_upload_works(carol, enqueued, monkeypatch):
+    monkeypatch.setattr(get_settings(), "extraction_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr("k" * 39))
+
+    assert upload(carol, pdf()).status_code == 202
 
 
 def test_the_documents_cap_matches_the_decision():

@@ -17,6 +17,7 @@ from app.extraction import (
     PROMPT_VERSION,
     FakeProvider,
     InvalidOutput,
+    ProviderConfig,
     ProviderResult,
     QuotaExhausted,
     Transient,
@@ -311,6 +312,15 @@ def test_quota_exhausted_fails_at_once(db_session, run, queue):
     run(job_id, FakeProvider(fail_with=QuotaExhausted(), times=1))
 
     assert state(db_session, job_id) == ("failed", 1, "quota_exhausted")
+    assert queue.sent == []
+
+
+def test_a_provider_configuration_error_fails_at_once(db_session, run, queue):
+    job_id = make_job(db_session)
+
+    run(job_id, FakeProvider(fail_with=ProviderConfig(), times=1))
+
+    assert state(db_session, job_id) == ("failed", 1, "provider_config")
     assert queue.sent == []
 
 

@@ -8,6 +8,7 @@ dependencies = [
     "celery[redis]>=5.7.0",
     "email-validator>=2.4.0",
     "fastapi>=0.167.0",
+    "google-genai>=3.9.0",
     "limits>=5.8.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",

@@ -22,6 +22,7 @@ from app.extraction import (
     ExtractedFields,
     InvalidOutput,
     Provider,
+    ProviderConfig,
     QuotaExhausted,
     Transient,
     get_provider,
@@ -160,6 +161,8 @@ def run_job(
                 retry_in = 0  # once only, at once
         except QuotaExhausted:
             code = "quota_exhausted"  # a retry today cannot help
+        except ProviderConfig:
+            code = "provider_config"  # bad key, model or request: needs a person
         except Exception:
             # The traceback is logged; never the PDF or any key, which are not in it.
             log.exception("Extraction job %s failed", job_id)

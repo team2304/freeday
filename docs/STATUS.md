@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-11 (task 3.2 built)
+Updated: 2026-12-12 (task 3.3 built)
 
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
@@ -17,6 +17,13 @@ Updated: 2026-12-11 (task 3.2 built)
   - Migration 0005 `extractions`. Package `app/extraction`: schema (every field nullable, 20 containers, length limits), `validate` warnings, errors and their plain messages, `FakeProvider` (samples by sha256; bl-2 gets one wrong check digit and "TGHU 123456 7" as printed), `get_provider`, `PROMPT_VERSION = "bl-v1"`. Settings `EXTRACTION_PROVIDER` (fake refused outside local) and `FAKE_PROVIDER_DELAY_SECONDS`. `app.fields._clean` is now public as `clean_text`.
   - `app/jobs.py`: claim (one conditional UPDATE), fenced writes, retries 30/60/120 s, invalid output once, quota at once, internal with traceback, requeue on `worker_ready`, `enqueue` sends only the id and logs if Redis is down. GET `/api/jobs/{id}` adds `message`, `model`, `prompt_version`, `fields`, `warnings`. Tests never reach Redis (autouse `no_queue` fixture in conftest).
   - Crash drill (fakeredis, uvicorn on 8077, worker with `FAKE_PROVIDER_DELAY_SECONDS=30`): uploaded bl-1, killed the worker 5 s into `processing` (job stayed `processing`, attempts 1), restarted it: `ready`, the job was re-sent at once and reached `needs_review` with attempts 2 and the bl-1 fields 30 s later. Worker peak working set 94 MB. With Redis stopped, an upload still answered 202, logged "Could not put job 2 on the queue; it stays queued." and the job stayed `queued`; but the request took 10.8 s (see Next).
+- 3.3 Gemini provider and evaluation, offline (D14, D57). No live call made. Review: pending.
+  - `google-genai` 3.9.0. Its README calls `client.interactions.create` the current interface and `models.generate_content` legacy, so the provider uses Interactions: PDF inline as a `document` part (base64), `response_format` with our JSON schema, `store=False`, `automatic_continuation=False`, temperature 0, no tools. Client `HttpOptions(timeout=60000 ms, retry_options attempts=1)`; per call `timeout=60`.
+  - `app/extraction/gemini.py` maps SDK errors: 429 with "PerDay" in the body is `QuotaExhausted`, other 429 `rate_limited`, 408 and client timeout `timeout`, 5xx and lost connection `provider_error`, unreadable reply or anything not our schema `InvalidOutput`, other 4xx (400, 401, 403, 404) new `ProviderConfig` (job fails at once as `provider_config`, logged with the status only). Error shapes are in a comment marked "unverified until 3.3b".
+  - `app/extraction/prompt.py`: `PROMPT_VERSION = "bl-v1"`, prompt and schema. Settings `GEMINI_API_KEY` (SecretStr), `GEMINI_MODEL`. Gemini without a key: upload 503 "Live extraction is not available right now. You can add shipments by hand.", nothing created; a worker job fails as `provider_config`.
+  - `scripts/eval.py`: fake gives 27/28, the only miss the planted bl-2 number (warning shown), injection did not change the carrier; `--provider gemini` without a key exits 2 with a message.
+  - Checked offline: the real SDK client sent our request to a closed local port (never Google) with 1 attempt and the set timeout; it got past the SDK's request validation and failed at the connection, mapped to `Transient("provider_error")`.
+  - The SDK is slow to import here (16 to 70 s cold, against 20 s for `import fastapi` on the same busy machine), so it is imported only when the worker builds a real client. The suite took 259 s once on a cold cache (75 s before).
   - Checked live (uvicorn, `INVITE_CODES` set in the shell): 403 before the invite, wrong code 400, right code 200; the three samples 202, the same file again `duplicate: true`; the list newest first without bytes; the file served inline as `document.pdf`, `private, no-store`, bytes identical; 3 MiB body 413 JSON; a 2 MiB + 1 byte file 413 "The file is larger than 2 MB."; a PNG named `.pdf` 422; two files 400; samples without login 200, traversal and `.json` 404. Server peak working set 155 MB.
 
 ## Review of 1.7: PASS
@@ -44,10 +51,11 @@ Confirmed defects:
 - Format hook not active (optional).
 
 ## In progress
-- Nothing. Next builder task: 3.3.
+- Nothing. Next builder task: 3.4.
 
 ## Next
-Independent reviews of 2.7, 3.1 and 3.2. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.3, 3.4, 3.5.
+Independent reviews of 2.7, 3.1, 3.2 and 3.3. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.4, 3.5.
+Ideas from 3.3: the Interactions error classes are imported from `google.genai._interactions` (underscore name, but the SDK's own compat layer documents it as the place for them); recheck on an SDK upgrade. Gemini's free tier may use uploaded content to improve Google's models (the 3.4 upload text says so).
 Ideas from 3.2: an upload with Redis down waits for Celery's publish (10.8 s in the drill; a bare `enqueue` measured about 4 s whether publish retries are on, 1 or off, which matches the 4 s `broker_connection_timeout` and the slow refused connect on Windows; on Linux a refused connect fails at once). If it matters on Render, lower `broker_connection_timeout` or send after the response. A job whose id was lost while the worker keeps running is only re-sent at the next worker start (D55 as written). With `EXTRACTION_PROVIDER=gemini` before 3.3, every job fails as `internal`. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
 Ideas kept for M4: pypdf's own limits allow up to 75 MB per decompressed stream (`pypdf.Configuration` could lower them for upload checks); login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
 

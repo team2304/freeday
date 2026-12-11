@@ -18,7 +18,7 @@ from starlette.datastructures import UploadFile
 from app import caps, jobs, ratelimit
 from app.auth import CurrentUser, DbSession
 from app.common import Output, check_id, invalid, not_found
-from app.extraction import error_message
+from app.extraction import error_message, extraction_available
 from app.models import Document, ExtractionJob, User
 
 router = APIRouter(tags=["documents"])
@@ -30,6 +30,7 @@ MAX_PAGES = 3
 MAX_FILENAME = 120
 FALLBACK_FILENAME = "document.pdf"
 NOT_INVITED = "Live extraction needs an invite code. You can still add shipments by hand."
+UNAVAILABLE = "Live extraction is not available right now. You can add shipments by hand."
 
 SAMPLES_DIR = Path(__file__).parent / "samples"
 # A fixed list read once: a requested name is only ever looked up in it, never joined to a path.
@@ -151,6 +152,8 @@ def upload_document(request: Request, user: CurrentUser, db: DbSession):
     # parameter because FastAPI reads a File parameter before running any of them.
     if not user.can_extract:
         raise HTTPException(403, NOT_INVITED)
+    if not extraction_available():
+        raise HTTPException(503, UNAVAILABLE)
     ratelimit.check("20/hour", "upload", str(user.id))
     caps.check_documents(db, user)
     owner_id = user.id
