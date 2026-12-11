@@ -427,6 +427,11 @@ def test_a_job_shows_its_state(carol, enqueued):
         "status": "queued",
         "attempts": 0,
         "error_code": None,
+        "message": None,
+        "model": None,
+        "prompt_version": None,
+        "fields": None,
+        "warnings": None,
     }
 
 

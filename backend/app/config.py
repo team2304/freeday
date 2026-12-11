@@ -1,6 +1,6 @@
 import secrets
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Codes that grant live extraction (D54). Env INVITE_CODES, comma separated.
     # NoDecode: read the variable as plain text, not JSON. Kept out of repr and logs.
     invite_codes: Annotated[list[str], NoDecode, Field(repr=False)] = []
+    # Who reads the PDFs (D57). Unset: the fake locally, Gemini anywhere else.
+    extraction_provider: Literal["fake", "gemini"] | None = None
+    # Local only: makes the fake provider slow, to kill a worker mid-job (crash drill).
+    fake_provider_delay_seconds: float = Field(default=0, ge=0, le=600)
 
     @field_validator("invite_codes", mode="before")
     @classmethod
@@ -42,6 +46,16 @@ class Settings(BaseSettings):
             self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
         if self.jwt_secret is None or len(self.jwt_secret.get_secret_value()) < 32:
             raise ValueError("JWT_SECRET must be set to at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
+    def keep_fake_data_local(self):
+        local = self.environment == "local"
+        if self.extraction_provider is None:
+            self.extraction_provider = "fake" if local else "gemini"
+        if self.extraction_provider == "fake" and not local:
+            # Fake data must never reach a real user.
+            raise ValueError("EXTRACTION_PROVIDER=fake is only allowed when ENVIRONMENT=local")
         return self
 
 

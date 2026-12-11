@@ -12,12 +12,13 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pypdf import PdfReader
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from starlette.datastructures import UploadFile
 
 from app import caps, jobs, ratelimit
 from app.auth import CurrentUser, DbSession
 from app.common import Output, check_id, invalid, not_found
+from app.extraction import error_message
 from app.models import Document, ExtractionJob, User
 
 router = APIRouter(tags=["documents"])
@@ -59,6 +60,12 @@ class JobOut(Output):
     status: str
     attempts: int
     error_code: str | None
+    message: str | None = None  # for a failed job, in plain words (the UI shows it as is)
+    # Results, for a job in review or confirmed. Untrusted until the person confirms them.
+    model: str | None = None
+    prompt_version: str | None = None
+    fields: dict | None = None
+    warnings: list[dict] | None = None
 
 
 def clean_filename(name: str | None) -> str:
@@ -225,7 +232,7 @@ def document_file(document_id: int, user: CurrentUser, db: DbSession) -> Respons
 
 @router.delete("/documents/{document_id}", status_code=204)
 def delete_document(document_id: int, user: CurrentUser, db: DbSession) -> None:
-    # The database removes its jobs (and, from 3.2, their results) in the same statement.
+    # The database removes its jobs and their results in the same statement.
     db.delete(get_document(db, user, document_id))
     db.commit()
 
@@ -237,10 +244,18 @@ def read_job(job_id: int, user: CurrentUser, db: DbSession):
         select(ExtractionJob)
         .join(ExtractionJob.document)
         .where(ExtractionJob.id == job_id, Document.owner_id == user.id)
+        .options(joinedload(ExtractionJob.extraction))
     )
     if job is None:
         raise not_found()
-    return job
+    out = JobOut.model_validate(job)
+    if job.status == "failed":
+        out.message = error_message(job.error_code)
+    if job.status in ("needs_review", "confirmed") and job.extraction is not None:
+        result = job.extraction
+        out.model, out.prompt_version = result.model, result.prompt_version
+        out.fields, out.warnings = result.raw, result.warnings
+    return out
 
 
 @router.get("/samples/{name}")

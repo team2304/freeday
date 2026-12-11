@@ -27,8 +27,9 @@ uv run --directory backend python -m uvicorn app.main:app --reload
 npm --prefix frontend run dev
 ```
 
-Celery worker (nothing to process until milestone 3). With Docker, `docker compose up -d` already
-provides Redis. Without it, run the stand-in in one terminal and the worker in another:
+Celery worker: it runs the extraction job for each uploaded B/L. With Docker,
+`docker compose up -d` already provides Redis. Without it, run the stand-in in one terminal and
+the worker in another:
 
 ```
 uv run --directory backend python ../scripts/dev_redis.py
@@ -37,6 +38,15 @@ uv run --directory backend python -m celery -A app.worker worker --pool=solo -l 
 
 The stand-in is `fakeredis` serving the Redis protocol from memory. Tasks run, but
 `celery inspect` commands get no reply from it. Tests need no Redis.
+
+Locally the worker uses the fake provider (`EXTRACTION_PROVIDER=fake`, the default when
+`ENVIRONMENT=local`): for the three samples it returns their expected fields (bl-2 with one
+wrong check digit, so a warning shows), for any other PDF it finds nothing. Job state lives in
+PostgreSQL; the queue only carries job ids. If Redis is down at upload, the job stays `queued`
+and the next worker start sends it again: on start the worker puts every `processing` job back
+to `queued` and re-sends every queued one. To try a crash, set `FAKE_PROVIDER_DELAY_SECONDS=30`
+in the worker's shell, upload a sample, stop the worker while the job is `processing`, and start
+it again: the job reaches `needs_review`.
 
 To stay logged in across API restarts, copy `.env.example` to `.env` and set `JWT_SECRET`
 (32 or more characters).

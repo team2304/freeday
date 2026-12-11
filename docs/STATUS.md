@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-11 (task 2.7 built)
+Updated: 2026-12-11 (task 3.2 built)
 
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
@@ -13,6 +13,10 @@ Updated: 2026-12-11 (task 2.7 built)
 - 3.1 Samples, upload and invite codes (D69 to D73). Review: pending (independent review not run yet; the builder's own read-only self-review found nothing to fix).
   - `backend/scripts/make_samples.py` (fpdf2, Pillow; dev only) writes `backend/app/samples/`: bl-1 (1 page, 2 containers, INNSA), bl-2 (2 pages, table split, `TGHU 123456 7`, the "NOTE TO AI" line, SGSIN), bl-3-scanned (image only, rotated, USLAX), each with `.expected.json`; all under 41 KB.
   - Migration 0004 (`documents`, `extraction_jobs`). Routes: POST/GET `/api/documents`, GET `/api/documents/{id}/file`, DELETE `/api/documents/{id}`, GET `/api/jobs/{id}`, GET `/api/samples/{name}`, POST `/api/auth/invite`. `app.jobs.enqueue` is a no-op until 3.2.
+- 3.2 Celery pipeline with the fake provider (D55 to D58). Review: pending (independent review not run yet).
+  - Migration 0005 `extractions`. Package `app/extraction`: schema (every field nullable, 20 containers, length limits), `validate` warnings, errors and their plain messages, `FakeProvider` (samples by sha256; bl-2 gets one wrong check digit and "TGHU 123456 7" as printed), `get_provider`, `PROMPT_VERSION = "bl-v1"`. Settings `EXTRACTION_PROVIDER` (fake refused outside local) and `FAKE_PROVIDER_DELAY_SECONDS`. `app.fields._clean` is now public as `clean_text`.
+  - `app/jobs.py`: claim (one conditional UPDATE), fenced writes, retries 30/60/120 s, invalid output once, quota at once, internal with traceback, requeue on `worker_ready`, `enqueue` sends only the id and logs if Redis is down. GET `/api/jobs/{id}` adds `message`, `model`, `prompt_version`, `fields`, `warnings`. Tests never reach Redis (autouse `no_queue` fixture in conftest).
+  - Crash drill (fakeredis, uvicorn on 8077, worker with `FAKE_PROVIDER_DELAY_SECONDS=30`): uploaded bl-1, killed the worker 5 s into `processing` (job stayed `processing`, attempts 1), restarted it: `ready`, the job was re-sent at once and reached `needs_review` with attempts 2 and the bl-1 fields 30 s later. Worker peak working set 94 MB. With Redis stopped, an upload still answered 202, logged "Could not put job 2 on the queue; it stays queued." and the job stayed `queued`; but the request took 10.8 s (see Next).
   - Checked live (uvicorn, `INVITE_CODES` set in the shell): 403 before the invite, wrong code 400, right code 200; the three samples 202, the same file again `duplicate: true`; the list newest first without bytes; the file served inline as `document.pdf`, `private, no-store`, bytes identical; 3 MiB body 413 JSON; a 2 MiB + 1 byte file 413 "The file is larger than 2 MB."; a PNG named `.pdf` 422; two files 400; samples without login 200, traversal and `.json` 404. Server peak working set 155 MB.
 
 ## Review of 1.7: PASS
@@ -40,10 +44,11 @@ Confirmed defects:
 - Format hook not active (optional).
 
 ## In progress
-- Nothing. Next builder task: 3.2.
+- Nothing. Next builder task: 3.3.
 
 ## Next
-Independent reviews of 2.7 and 3.1. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.2, 3.3, 3.4, 3.5. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
+Independent reviews of 2.7, 3.1 and 3.2. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.3, 3.4, 3.5.
+Ideas from 3.2: an upload with Redis down waits for Celery's publish (10.8 s in the drill; a bare `enqueue` measured about 4 s whether publish retries are on, 1 or off, which matches the 4 s `broker_connection_timeout` and the slow refused connect on Windows; on Linux a refused connect fails at once). If it matters on Render, lower `broker_connection_timeout` or send after the response. A job whose id was lost while the worker keeps running is only re-sent at the next worker start (D55 as written). With `EXTRACTION_PROVIDER=gemini` before 3.3, every job fails as `internal`. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
 Ideas kept for M4: pypdf's own limits allow up to 75 MB per decompressed stream (`pypdf.Configuration` could lower them for upload checks); login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
 
 ## Deploy steps (user only; type secrets only into the dashboards)

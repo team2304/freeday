@@ -12,6 +12,7 @@ from sqlalchemy import (
     false,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -168,6 +169,31 @@ class ExtractionJob(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     document: Mapped[Document] = relationship(back_populates="jobs")
+    extraction: Mapped["Extraction | None"] = relationship(
+        back_populates="job", passive_deletes=True
+    )
+
+
+class Extraction(Base):
+    """What the provider returned for a job, after our own schema check, with its warnings.
+
+    Untrusted until a person confirms it (D4); `confirmed_at` records when they did."""
+
+    __tablename__ = "extractions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Unique: a job delivered twice can never get two results (D55).
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("extraction_jobs.id", ondelete="CASCADE"), unique=True
+    )
+    model: Mapped[str] = mapped_column(String(80))
+    prompt_version: Mapped[str] = mapped_column(String(20))
+    raw: Mapped[dict] = mapped_column(JSONB)
+    warnings: Mapped[list] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    job: Mapped[ExtractionJob] = relationship(back_populates="extraction")
 
 
 class RateTier(Base):

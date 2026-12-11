@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import Session
 
-from app import ratelimit
+from app import jobs, ratelimit
 from app.db import get_session, normalize_url
 from app.main import app
 from app.models import User
@@ -39,6 +39,14 @@ def alembic_config(url: str) -> Config:
     config = Config(Path(__file__).parents[1] / "alembic.ini")
     config.attributes["database_url"] = url
     return config
+
+
+@pytest.fixture(autouse=True)
+def no_queue(monkeypatch):
+    """No test talks to Redis: whatever would be sent to the worker is recorded instead."""
+    sent = []
+    monkeypatch.setattr(jobs.run_job_task, "apply_async", lambda *a, **kw: sent.append((a, kw)))
+    return sent
 
 
 @pytest.fixture(scope="session")

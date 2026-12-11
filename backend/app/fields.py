@@ -8,7 +8,7 @@ from pydantic import AfterValidator, BeforeValidator, Field
 from app.iso6346 import is_container_number
 
 
-def _clean(value: object) -> object:
+def clean_text(value: object) -> object:
     """Trim and collapse spaces. Rejects control characters, which Postgres or UTF-8 refuse."""
     if not isinstance(value, str):
         return value
@@ -19,7 +19,7 @@ def _clean(value: object) -> object:
 
 
 def _code(value: object) -> object:
-    value = _clean(value)
+    value = clean_text(value)
     return value.upper() if isinstance(value, str) else value
 
 
@@ -33,7 +33,7 @@ def normalize_container_number(value: str) -> str:
 
 
 def _container_number(value: object) -> object:
-    value = _clean(value)
+    value = clean_text(value)
     return normalize_container_number(value) if isinstance(value, str) else value
 
 
@@ -44,7 +44,7 @@ def _check_container_number(value: str) -> str:
 
 
 def text(max_length: int):
-    return Annotated[str, Field(min_length=1, max_length=max_length), BeforeValidator(_clean)]
+    return Annotated[str, Field(min_length=1, max_length=max_length), BeforeValidator(clean_text)]
 
 
 def code(max_length: int, pattern: str | None = None):
