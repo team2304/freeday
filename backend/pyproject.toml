@@ -12,6 +12,8 @@ dependencies = [
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
+    "pypdf>=7.3.1",
+    "python-multipart>=0.0.34",
     "sqlalchemy>=2.0,<2.1",
     "tzdata>=2026.6",
     "uvicorn[standard]>=0.56.0",
@@ -31,6 +33,7 @@ pythonpath = ["."]
 [dependency-groups]
 dev = [
     "fakeredis[lua]>=2.41.0",
+    "fpdf2>=2.9.0",
     "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",

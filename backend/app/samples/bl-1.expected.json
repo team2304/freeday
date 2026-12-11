@@ -1,0 +1,18 @@
+{
+  "bl_number": "SOL2026000101",
+  "carrier": "SAMPLE OCEAN LINE",
+  "vessel": "SAMPLE STAR",
+  "voyage": "101E",
+  "pol_code": "CNSHA",
+  "pod_code": "INNSA",
+  "containers": [
+    {
+      "number": "SOLU1000011",
+      "iso_type": "22G1"
+    },
+    {
+      "number": "SOLU1000027",
+      "iso_type": "45G1"
+    }
+  ]
+}

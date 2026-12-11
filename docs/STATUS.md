@@ -10,6 +10,10 @@ Updated: 2026-12-11 (task 2.7 built)
   - 401 mid-session: `queryClient.ts` sets the user to null before removing the other queries. Browser repro in headless Chrome (built app, uvicorn `--no-proxy-headers`, at 1280 and 375 px): Try demo, logout behind the app's back, click Rules: login page after about 130 ms, no old email, no "Loading…", still there 2 s later; Try demo again and Log out work. The same script against a build of the old `queryClient.ts` stayed on /rules with the old email.
   - Gate-out later than today in `Pacific/Kiritimati` is 422 on create and on PATCH after merging (D49). Container numbers drop spaces and hyphens (`app.fields.normalize_container_number`, D50). Caps in `app/caps.py`: 200 shipments, 1000 containers, 50 rules, 409 (D51). Demo daily total counted in `users` over 24 hours, 429 with Retry-After; hash first (D52, D66). Every 413 is JSON (D65). Non-JSON errors show the status (D64). Tier errors name the tier and mark the input.
   - Checked live: `csqu 305438-3` stored as CSQU3054383; gate-out of Kiritimati's tomorrow 422, its today 201; 70 KB POST to an API route and to a page address both 413 JSON with headers; a bad Tier 2 rate shows "Tier 2: Input should be a valid decimal" with that input marked.
+- 3.1 Samples, upload and invite codes (D69 to D73). Review: pending (independent review not run yet; the builder's own read-only self-review found nothing to fix).
+  - `backend/scripts/make_samples.py` (fpdf2, Pillow; dev only) writes `backend/app/samples/`: bl-1 (1 page, 2 containers, INNSA), bl-2 (2 pages, table split, `TGHU 123456 7`, the "NOTE TO AI" line, SGSIN), bl-3-scanned (image only, rotated, USLAX), each with `.expected.json`; all under 41 KB.
+  - Migration 0004 (`documents`, `extraction_jobs`). Routes: POST/GET `/api/documents`, GET `/api/documents/{id}/file`, DELETE `/api/documents/{id}`, GET `/api/jobs/{id}`, GET `/api/samples/{name}`, POST `/api/auth/invite`. `app.jobs.enqueue` is a no-op until 3.2.
+  - Checked live (uvicorn, `INVITE_CODES` set in the shell): 403 before the invite, wrong code 400, right code 200; the three samples 202, the same file again `duplicate: true`; the list newest first without bytes; the file served inline as `document.pdf`, `private, no-store`, bytes identical; 3 MiB body 413 JSON; a 2 MiB + 1 byte file 413 "The file is larger than 2 MB."; a PNG named `.pdf` 422; two files 400; samples without login 200, traversal and `.json` 404. Server peak working set 155 MB.
 
 ## Review of 1.7: PASS
 Re-probed by the tech-lead against a running server (uvicorn with `--no-proxy-headers`, as in `start.sh`):
@@ -36,11 +40,11 @@ Confirmed defects:
 - Format hook not active (optional).
 
 ## In progress
-- Nothing. Next builder task: 3.1.
+- Nothing. Next builder task: 3.2.
 
 ## Next
-Independent review of 2.7. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.1, 3.2, 3.3, 3.4, 3.5. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
-Ideas kept for M4: login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
+Independent reviews of 2.7 and 3.1. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.2, 3.3, 3.4, 3.5. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
+Ideas kept for M4: pypdf's own limits allow up to 75 MB per decompressed stream (`pypdf.Configuration` could lower them for upload checks); login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
 
 ## Deploy steps (user only; type secrets only into the dashboards)
 1. Fix the git identity first (see below). Create an empty public GitHub repository, add it as `origin`, push `main`, check CI is green.

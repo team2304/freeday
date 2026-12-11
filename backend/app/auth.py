@@ -163,3 +163,29 @@ def logout(response: Response) -> None:
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> User:
     return user
+
+
+class Invite(BaseModel):
+    code: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+def is_invite_code(code: str) -> bool:
+    """Constant-time comparison with every configured code, so timing reveals nothing."""
+    given = code.encode()
+    matched = False
+    for valid in get_settings().invite_codes:
+        matched |= secrets.compare_digest(given, valid.encode())
+    return matched
+
+
+@router.post("/invite", response_model=UserOut)
+def redeem_invite(body: Invite, request: Request, user: CurrentUser, db: DbSession) -> User:
+    """An invite code turns on live extraction for this account (D54)."""
+    if user.is_demo:
+        raise HTTPException(403, "Demo accounts cannot use invite codes. Create an account first.")
+    ratelimit.check("5/hour", "invite", ratelimit.client_address(request))
+    if not is_invite_code(body.code):
+        raise HTTPException(400, "That invite code is not valid.")
+    user.can_extract = True
+    db.commit()
+    return user

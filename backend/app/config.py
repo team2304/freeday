@@ -1,8 +1,9 @@
 import secrets
 from functools import lru_cache
+from typing import Annotated
 
-from pydantic import SecretStr, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -23,6 +24,16 @@ class Settings(BaseSettings):
     client_ip_header: str | None = None
     # Signs the login token. Required outside local development.
     jwt_secret: SecretStr | None = None
+    # Codes that grant live extraction (D54). Env INVITE_CODES, comma separated.
+    # NoDecode: read the variable as plain text, not JSON. Kept out of repr and logs.
+    invite_codes: Annotated[list[str], NoDecode, Field(repr=False)] = []
+
+    @field_validator("invite_codes", mode="before")
+    @classmethod
+    def split_codes(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [code.strip() for code in value.split(",") if code.strip()]
+        return value
 
     @model_validator(mode="after")
     def require_a_strong_secret(self):

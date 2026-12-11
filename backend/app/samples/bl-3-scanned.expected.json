@@ -1,0 +1,14 @@
+{
+  "bl_number": "DHL2026000303",
+  "carrier": "DEMO HARBOUR LINES",
+  "vessel": "HARBOUR EXAMPLE",
+  "voyage": "7N",
+  "pol_code": "KRPUS",
+  "pod_code": "USLAX",
+  "containers": [
+    {
+      "number": "DHLU3000011",
+      "iso_type": "45G1"
+    }
+  ]
+}

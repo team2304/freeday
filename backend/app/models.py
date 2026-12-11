@@ -5,6 +5,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    LargeBinary,
     Numeric,
     String,
     UniqueConstraint,
@@ -114,6 +115,59 @@ class FreeTimeRule(Base):
     tiers: Mapped[list["RateTier"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="RateTier.from_day"
     )
+
+
+class Document(Base):
+    """An uploaded PDF, stored in the database (D12). Lists never load `content` (deferred)."""
+
+    __tablename__ = "documents"
+    # The unique constraint starts with owner_id, so it also serves as the owner index.
+    __table_args__ = (UniqueConstraint("owner_id", "sha256"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Set when a reviewed extraction becomes a shipment (D59); kept if the shipment goes.
+    shipment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("shipments.id", ondelete="SET NULL"), index=True
+    )
+    filename: Mapped[str] = mapped_column(String(120))
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    sha256: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int]
+    pages: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    jobs: Mapped[list["ExtractionJob"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+JOB_STATUSES = ("queued", "processing", "needs_review", "confirmed", "failed")
+
+
+class ExtractionJob(Base):
+    """One extraction attempt series for a document. A manual retry is a new job (D56)."""
+
+    __tablename__ = "extraction_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('queued', 'processing', 'needs_review', 'confirmed', 'failed')",
+            name="status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), server_default="queued", index=True)
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    error_code: Mapped[str | None] = mapped_column(String(40))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    document: Mapped[Document] = relationship(back_populates="jobs")
 
 
 class RateTier(Base):

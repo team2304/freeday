@@ -1,0 +1,26 @@
+{
+  "bl_number": "FPS2026000202",
+  "carrier": "FICTIONAL PACIFIC SHIPPING",
+  "vessel": "PACIFIC DEMO",
+  "voyage": "22W",
+  "pol_code": "NLRTM",
+  "pod_code": "SGSIN",
+  "containers": [
+    {
+      "number": "FPSU2000010",
+      "iso_type": "22G1"
+    },
+    {
+      "number": "FPSU2000026",
+      "iso_type": "22G1"
+    },
+    {
+      "number": "TGHU1234567",
+      "iso_type": "45G1"
+    },
+    {
+      "number": "FPSU2000031",
+      "iso_type": "45R1"
+    }
+  ]
+}

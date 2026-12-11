@@ -16,6 +16,8 @@ services:
         value: production
       - key: CLIENT_IP_HEADER
         value: CF-Connecting-IP # set by Render's edge; rate limits use it
+      - key: INVITE_CODES
+        sync: false # comma separated; entering one turns on live extraction for that account
       - key: REDIS_URL
         fromService:
           type: keyvalue

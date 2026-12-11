@@ -41,6 +41,17 @@ The stand-in is `fakeredis` serving the Redis protocol from memory. Tasks run, b
 To stay logged in across API restarts, copy `.env.example` to `.env` and set `JWT_SECRET`
 (32 or more characters).
 
+Uploading a B/L needs an invite code: set `INVITE_CODES` in `.env` (comma separated, any
+text you choose), then redeem one with `POST /api/auth/invite` (`{"code": "..."}`; the page
+for it arrives with the review screen). Demo accounts cannot upload.
+
+Sample B/Ls are in `backend/app/samples/`: three synthetic PDFs, each with the fields an
+extraction should find in `<name>.expected.json`. They are made by a script and can be remade:
+
+```
+uv run --directory backend python -m scripts.make_samples
+```
+
 Python tools are run as `python -m <tool>`: Windows Smart App Control can block the
 unsigned `.exe` launchers that uv generates.
 
