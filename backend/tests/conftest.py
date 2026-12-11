@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app import ratelimit
 from app.db import get_session, normalize_url
 from app.main import app
+from app.models import User
+from app.security import create_token
 
 TEST_DATABASE_URL = normalize_url(
     os.environ.get(
@@ -70,3 +72,28 @@ def client(db_session):
     with TestClient(app, headers={"X-FreeDay-CSRF": "1"}) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def make_client(client, db_session):
+    """Logged-in API clients for separate users, for owner-isolation tests."""
+
+    def make(email: str) -> TestClient:
+        user = User(email=email, password_hash="unused")
+        db_session.add(user)
+        db_session.commit()
+        logged_in = TestClient(app, headers={"X-FreeDay-CSRF": "1"})
+        logged_in.cookies.set("session", create_token(user.id))
+        return logged_in
+
+    return make
+
+
+@pytest.fixture
+def alice(make_client):
+    return make_client("alice@example.com")
+
+
+@pytest.fixture
+def bob(make_client):
+    return make_client("bob@example.com")
