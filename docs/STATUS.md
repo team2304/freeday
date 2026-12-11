@@ -6,6 +6,7 @@ Updated: 2026-12-11 (tech-lead review of M1)
 - Planning: SPEC, PLAN, DECISIONS.
 - 1.1 Repo and scaffold. 1.2 `finish-task` skill, format hook script, CI workflow. 1.3 PostgreSQL, Alembic, `users`. 1.4 Auth API. 1.5 Auth UI.
 - 1.7 Security fixes (all six review items). 40 concurrent logins: server peak 220 MB (Windows).
+- 2.1 Demurrage engine (`app/demurrage.py`).
 - 1.6 local parts: `Dockerfile`, `.dockerignore`, `backend/start.sh`, `render.yaml`, `app/worker.py`, static file serving.
 
 ## M1 review: FAIL (fix with task 1.7)
@@ -26,7 +27,7 @@ CSRF, JWT handling, owner of secrets (none in git) and static path traversal hel
 - 1.6 Deploy: waits on the user's accounts; then task 1.6b.
 
 ## Next
-- 2.1 to 2.6. Prompts and orchestration rules are in `docs/PROMPTS.md`.
+- 2.2 to 2.6. Prompts and orchestration rules are in `docs/PROMPTS.md`.
 
 ## Deploy steps (user only; type secrets only into the dashboards). Do 1.7 first.
 1. Create an empty public GitHub repository, add it as `origin`, push `main`, check CI is green.
