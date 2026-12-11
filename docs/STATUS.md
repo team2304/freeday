@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-11 (tech-lead review of M1)
+Updated: 2026-12-11 (M2 built; awaiting tech-lead review)
 
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
@@ -27,13 +27,14 @@ CSRF, JWT handling, owner of secrets (none in git) and static path traversal hel
 ## Unverified
 - CI has never run (nothing pushed). Action tags in the workflow do exist.
 - Docker image never built; `docker-compose.yml` never run; `render.yaml` never applied; `start.sh` never run with real processes on Linux; Linux memory use; client address behind Render.
+- M2 UI was walked through in headless Chrome at 375 px (register, rule, shipment, container, gate-out), not on a deployed host. The 413 response is plain text, which the UI would show as unreachable (no screen sends 64 KB yet).
 - Format hook not active and never triggered live (optional).
 
 ## In progress
 - 1.6 Deploy: waits on the user's accounts; then task 1.6b.
 
 ## Next
-- 2.5 and 2.6. Prompts and orchestration rules are in `docs/PROMPTS.md`.
+- Tech-lead review of M2, then M3 prompts. Ideas noted: per-user caps on shipments and containers and on demo data volume (M4); login holds a DB connection while waiting for an argon2 slot; sort `cost` groups by currency.
 
 ## Deploy steps (user only; type secrets only into the dashboards). Do 1.7 first.
 1. Create an empty public GitHub repository, add it as `origin`, push `main`, check CI is green.
