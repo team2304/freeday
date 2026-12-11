@@ -10,6 +10,20 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: freeday
+          POSTGRES_PASSWORD: freeday
+          POSTGRES_DB: freeday
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U freeday"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -17,6 +31,8 @@ jobs:
           python-version: "3.12"
       - run: uv sync --directory backend --locked
       - run: uv run --directory backend ruff check .
+      - run: uv run --directory backend alembic upgrade head
+      - run: uv run --directory backend alembic check
       - run: uv run --directory backend pytest
 
   frontend:

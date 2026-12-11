@@ -6,12 +6,14 @@ Updated: 2026-12-11
 - Planning: SPEC, PLAN, DECISIONS.
 - 1.1 Repo and scaffold: FastAPI health, React health page, checks green, proxy verified (200).
 - 1.2 `finish-task` skill, format hook script (demonstrated by piping hook JSON), CI workflow.
+- 1.3 PostgreSQL, Alembic, `users` migration, test fixtures; upgrade, downgrade base, upgrade run against portable PostgreSQL 17.12.
+  - UNVERIFIED: `docker-compose.yml` has never run (no Docker).
 
 ## In progress
 - Nothing.
 
 ## Next
-- Task 1.3.
+- Task 1.4.
 
 ## Waiting on the user
 - Confirm or correct assumptions A1 (time) and A2 (experience) in DECISIONS.

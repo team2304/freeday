@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     )
 
     environment: str = "local"
+    # The default matches docker-compose.yml and scripts/pg.ps1.
+    database_url: str = "postgresql+psycopg://freeday:freeday@127.0.0.1:5432/freeday"
 
 
 @lru_cache

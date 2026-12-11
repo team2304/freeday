@@ -63,3 +63,6 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D20 | ESLint plus Prettier, not the template's oxlint; TypeScript pinned to 6.0 | PLAN asks for ESLint; typescript-eslint does not support TypeScript 7 yet |
 | D21 | `httpx2` for FastAPI's TestClient | Starlette deprecates `httpx` for the test client |
 | D22 | Formatting on save is optional and local; CI enforces lint and formatting | Editor setup differs per developer; CI is the one shared gate |
+| D23 | Without Docker, use EDB's PostgreSQL 17 binaries zip in `.localpg/`, run by `scripts/pg.ps1` (checksum pinned; extends D16). `docker-compose.yml` stays | Official, signed by EnterpriseDB, no admin rights |
+| D24 | SQLAlchemy 2.0, not 2.1; on Windows psycopg may run in pure-Python mode against the portable `libpq.dll` | Smart App Control blocks the unsigned compiled extensions of SQLAlchemy 2.1 and `psycopg-binary`. 2.0 falls back to pure Python by itself. Linux (CI, deploy) uses the compiled versions |
+| D25 | Tests create and migrate `freeday_test` themselves and roll back each test | Same behaviour with compose, the portable server and CI, with no init scripts |
