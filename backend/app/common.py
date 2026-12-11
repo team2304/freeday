@@ -1,5 +1,7 @@
 """Small pieces every resource API uses."""
 
+from datetime import UTC, datetime
+
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict
@@ -36,3 +38,8 @@ def save(db: Session, duplicate_message: str) -> None:
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, duplicate_message) from None
+
+
+def get_now() -> datetime:
+    """The clock as a dependency, so tests can fix it."""
+    return datetime.now(UTC)

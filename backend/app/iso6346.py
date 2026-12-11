@@ -15,9 +15,18 @@ def _letter_values() -> dict[str, int]:
 _VALUES = _letter_values() | {str(digit): digit for digit in range(10)}
 
 
+def _check_value(first_ten: str) -> int:
+    total = sum(_VALUES[character] * 2**position for position, character in enumerate(first_ten))
+    return total % 11 % 10
+
+
+def with_check_digit(first_ten: str) -> str:
+    """Complete ten characters (owner, category, serial) into a valid container number."""
+    return first_ten + str(_check_value(first_ten))
+
+
 def is_container_number(number: str) -> bool:
     """Expects the normalised form: upper case, no spaces."""
     if not _FORMAT.fullmatch(number):
         return False
-    total = sum(_VALUES[character] * 2**position for position, character in enumerate(number[:10]))
-    return total % 11 % 10 == int(number[10])
+    return _check_value(number[:10]) == int(number[10])

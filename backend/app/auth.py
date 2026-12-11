@@ -1,14 +1,18 @@
+import secrets
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import ratelimit
+from app.common import get_now
 from app.config import get_settings
 from app.db import get_session
+from app.demo import seed_demo
 from app.models import User
 from app.security import (
     TOKEN_LIFETIME,
@@ -19,6 +23,7 @@ from app.security import (
 )
 
 COOKIE = "session"
+DEMO_LIFETIME = timedelta(days=7)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 DbSession = Annotated[Session, Depends(get_session)]
@@ -96,6 +101,33 @@ def login(body: Login, request: Request, response: Response, db: DbSession) -> U
     user = db.scalar(select(User).where(User.email == body.email))
     if not verify_password(body.password, user.password_hash if user else None):
         raise HTTPException(401, "Wrong email or password.")
+    start_session(response, user)
+    return user
+
+
+@router.post("/demo", status_code=201, response_model=UserOut)
+def demo(
+    request: Request,
+    response: Response,
+    db: DbSession,
+    now: Annotated[datetime, Depends(get_now)],
+) -> User:
+    """A throwaway account with sample data, so visitors can look around without signing up."""
+    ratelimit.check("10/hour", "demo", ratelimit.client_address(request))
+    ratelimit.check("100/day", "demo-total")
+    # No scheduler (D13): old demo accounts are removed when a new one is made (D43).
+    # The database cascades the delete to their rules, shipments and containers.
+    db.execute(delete(User).where(User.is_demo, User.created_at < now - DEMO_LIFETIME))
+    user = User(
+        email=f"demo-{secrets.token_hex(8)}@demo.invalid",
+        # Nobody knows this password, so the account can only be entered through this route.
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        is_demo=True,
+    )
+    db.add(user)
+    db.flush()
+    seed_demo(db, user, now.date())
+    db.commit()
     start_session(response, user)
     return user
 

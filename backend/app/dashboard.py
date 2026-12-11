@@ -1,6 +1,6 @@
 """The dashboard list: containers with demurrage computed on read (never stored)."""
 
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.auth import CurrentUser, DbSession
-from app.common import Output
+from app.common import Output, get_now
 from app.demurrage import Result, Rule, Status, Tier, assess, pick_rule, today_in
 from app.models import Container, FreeTimeRule, Port, Shipment
 
@@ -24,11 +24,6 @@ URGENCY: list[Status] = [
     "safe",
     "closed",
 ]
-
-
-def get_now() -> datetime:
-    """A dependency, so tests can fix the clock."""
-    return datetime.now(UTC)
 
 
 class ContainerRow(Output):

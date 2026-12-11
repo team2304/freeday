@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { useSignIn } from '../api/auth'
+import { useDemo, useSignIn } from '../api/auth'
 import Field from '../components/Field'
 import HealthStatus from '../HealthStatus'
 
@@ -25,6 +25,7 @@ export default function AuthPage({ mode }: { mode: keyof typeof MODES }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const signIn = useSignIn(mode)
+  const demo = useDemo()
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -70,6 +71,24 @@ export default function AuthPage({ mode }: { mode: keyof typeof MODES }) {
           {signIn.isPending ? 'Please wait…' : button}
         </button>
       </form>
+      <div className="space-y-1 border-t border-gray-300 pt-4">
+        <button
+          type="button"
+          onClick={() => demo.mutate()}
+          disabled={demo.isPending}
+          className="w-full rounded border border-blue-700 px-3 py-2 text-blue-700 disabled:opacity-60"
+        >
+          {demo.isPending ? 'Setting up the demo…' : 'Try demo'}
+        </button>
+        <p className="text-sm text-gray-600">
+          No sign-up: a temporary account with fictional sample data.
+        </p>
+        {demo.error && (
+          <p role="alert" className="text-red-700">
+            {demo.error.message}
+          </p>
+        )}
+      </div>
       <Link to={other.to} className="block underline">
         {other.text}
       </Link>

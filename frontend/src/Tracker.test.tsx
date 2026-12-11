@@ -303,3 +303,37 @@ test('a 401 from any request ends the session and shows the login page', async (
   expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Shipments' })).not.toBeInTheDocument()
 })
+
+test('Try demo logs in without credentials and the banner says it is sample data', async () => {
+  let session = false
+  const demoUser = { id: 2, email: 'demo-1@demo.invalid', is_demo: true, can_extract: false }
+  const fetchMock = fakeApi({
+    'GET /api/auth/me': () =>
+      session ? Response.json(demoUser) : Response.json({ detail: 'x' }, { status: 401 }),
+    'POST /api/auth/demo': () => {
+      session = true
+      return Response.json(demoUser, { status: 201 })
+    },
+    'GET /api/containers': () => Response.json([]),
+  })
+  renderAt('/login')
+  await userEvent.click(await screen.findByRole('button', { name: 'Try demo' }))
+
+  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+  expect(screen.getByText(/Demo account, sample data/)).toBeInTheDocument()
+  const [, init] = fetchMock.mock.calls.find(([url]) => url === '/api/auth/demo')!
+  expect(init?.headers).toMatchObject({ 'X-FreeDay-CSRF': '1' })
+})
+
+test('the demo button is on the register page too, and ordinary accounts have no banner', async () => {
+  fakeApi({ 'GET /api/auth/me': () => Response.json({ detail: 'x' }, { status: 401 }) })
+  renderAt('/register')
+  expect(await screen.findByRole('button', { name: 'Try demo' })).toBeInTheDocument()
+})
+
+test('no banner for an ordinary account', async () => {
+  fakeApi({ ...loggedIn, 'GET /api/containers': () => Response.json([]) })
+  renderAt('/')
+  await screen.findByRole('heading', { name: 'Dashboard' })
+  expect(screen.queryByText(/Demo account/)).not.toBeInTheDocument()
+})

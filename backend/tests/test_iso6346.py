@@ -1,6 +1,6 @@
 import pytest
 
-from app.iso6346 import is_container_number
+from app.iso6346 import is_container_number, with_check_digit
 
 
 @pytest.mark.parametrize(
@@ -38,3 +38,9 @@ def test_invalid_numbers(number):
 
 def test_a_check_value_of_ten_is_written_as_zero():
     assert sum(is_container_number(f"ABCU000000{digit}") for digit in range(10)) == 1
+
+
+@pytest.mark.parametrize("start", ["CSQU305438", "MSCU663987", "SMPU000001"])
+def test_a_check_digit_can_be_added(start):
+    assert is_container_number(with_check_digit(start))
+    assert with_check_digit("CSQU305438") == "CSQU3054383"

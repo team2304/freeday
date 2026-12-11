@@ -29,6 +29,14 @@ export default function Layout() {
           </button>
         </div>
       </header>
+      {me.data?.is_demo && (
+        <p
+          role="status"
+          className="mt-3 rounded border border-blue-700 bg-blue-50 p-2 text-blue-900"
+        >
+          Demo account, sample data. Everything here is fictional and is deleted after a week.
+        </p>
+      )}
       {logout.error && <p role="alert">{logout.error.message}</p>}
       <Outlet />
     </div>

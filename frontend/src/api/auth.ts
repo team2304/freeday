@@ -30,6 +30,15 @@ export function useSignIn(action: 'login' | 'register') {
   })
 }
 
+/** Sign in to a throwaway account with sample data. */
+export function useDemo() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiError>({
+    mutationFn: () => api<User>('/auth/demo', { method: 'POST' }),
+    onSuccess: (user) => queryClient.setQueryData(ME, user),
+  })
+}
+
 export function useLogout() {
   const queryClient = useQueryClient()
   return useMutation<void, ApiError>({
