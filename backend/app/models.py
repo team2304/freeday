@@ -1,9 +1,11 @@
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Numeric,
     String,
     UniqueConstraint,
     false,
@@ -81,3 +83,47 @@ class Container(Base):
     free_days_override: Mapped[int | None]
 
     shipment: Mapped[Shipment] = relationship(back_populates="containers")
+
+
+class FreeTimeRule(Base):
+    """Free days and rates a user entered. Empty scope columns mean "any"."""
+
+    __tablename__ = "free_time_rules"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_id",
+            "carrier",
+            "port_code",
+            "equipment_type",
+            postgresql_nulls_not_distinct=True,
+        ),
+        CheckConstraint("free_days BETWEEN 0 AND 365", name="free_days_range"),
+        CheckConstraint("count_from IN ('discharge_day', 'next_day')", name="count_from"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The unique constraint starts with owner_id, so it also serves as the owner index.
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    carrier: Mapped[str | None] = mapped_column(String(80))
+    port_code: Mapped[str | None] = mapped_column(String(5))
+    equipment_type: Mapped[str | None] = mapped_column(String(4))
+    free_days: Mapped[int]
+    count_from: Mapped[str] = mapped_column(String(13))
+    currency: Mapped[str] = mapped_column(String(3))
+
+    tiers: Mapped[list["RateTier"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="RateTier.from_day"
+    )
+
+
+class RateTier(Base):
+    __tablename__ = "rate_tiers"
+    __table_args__ = (CheckConstraint("daily_rate >= 0", name="daily_rate_not_negative"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rule_id: Mapped[int] = mapped_column(
+        ForeignKey("free_time_rules.id", ondelete="CASCADE"), index=True
+    )
+    from_day: Mapped[int]
+    to_day: Mapped[int | None]
+    daily_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2))

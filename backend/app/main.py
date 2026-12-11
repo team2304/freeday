@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 
-from app import auth, shipments
+from app import auth, rules, shipments
 from app.config import get_settings
 from app.csrf import require_csrf_header
 from app.hardening import (
@@ -24,6 +24,7 @@ def health() -> dict[str, str]:
 
 api.include_router(auth.router)
 api.include_router(shipments.router)
+api.include_router(rules.router)
 
 
 @api.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)

@@ -2,14 +2,12 @@
 
 from datetime import date
 
-from fastapi import APIRouter, HTTPException
-from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import CurrentUser, DbSession
+from app.common import Input, Output, check_id, invalid, not_found, save
 from app.fields import (
     BlNumber,
     Carrier,
@@ -24,14 +22,6 @@ from app.fields import (
 from app.models import Container, Port, Shipment, User
 
 router = APIRouter(tags=["shipments"])
-
-
-class Input(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class Output(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
 
 
 class ShipmentCreate(Input):
@@ -95,12 +85,6 @@ class ShipmentOut(ShipmentSummary):
     containers: list[ContainerOut]
 
 
-def check_id(value: int) -> None:
-    """The columns are 32-bit; Postgres raises on a larger number instead of finding nothing."""
-    if not 0 < value < 2**31:
-        raise HTTPException(404, "Not found.")
-
-
 def get_shipment(db: Session, user: User, shipment_id: int) -> Shipment:
     """The one way to load a shipment: someone else's looks exactly like a missing one."""
     check_id(shipment_id)
@@ -110,7 +94,7 @@ def get_shipment(db: Session, user: User, shipment_id: int) -> Shipment:
         .options(selectinload(Shipment.containers))
     )
     if shipment is None:
-        raise HTTPException(404, "Not found.")
+        raise not_found()
     return shipment
 
 
@@ -122,7 +106,7 @@ def get_container(db: Session, user: User, container_id: int) -> Container:
         .where(Container.id == container_id, Shipment.owner_id == user.id)
     )
     if container is None:
-        raise HTTPException(404, "Not found.")
+        raise not_found()
     return container
 
 
@@ -135,18 +119,7 @@ def check_dates(discharge_date: date | None, gate_out_date: date | None) -> None
         problem = "Gate-out cannot be before discharge"
     else:
         return
-    # The same shape as other validation errors, so the form shows it next to the field.
-    raise RequestValidationError(
-        [{"type": "value_error", "loc": ("body", "gate_out_date"), "msg": problem}]
-    )
-
-
-def save(db: Session, duplicate_message: str) -> None:
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(409, duplicate_message) from None
+    raise invalid("gate_out_date", problem)
 
 
 DUPLICATE_SHIPMENT = "You already have a shipment with this carrier and B/L number."

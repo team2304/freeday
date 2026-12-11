@@ -44,6 +44,7 @@ PortCode = code(5, r"^[A-Z0-9]{5}$")
 EquipmentType = code(4, r"^[A-Z0-9]{4}$")
 ContainerNumber = Annotated[code(11), AfterValidator(_check_container_number)]
 Incoterm = code(3, r"^[A-Z]{3}$")
+Currency = code(3, r"^[A-Z]{3}$")
 # A sane range also keeps date arithmetic from overflowing.
 Day = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))]
 FreeDays = Annotated[int, Field(ge=0, le=365, strict=True)]

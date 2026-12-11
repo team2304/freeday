@@ -3,11 +3,11 @@
 The caller passes "today", so every result can be reproduced in a test.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Protocol
 from zoneinfo import ZoneInfo
 
 AT_RISK_DAYS = 3
@@ -130,3 +130,25 @@ def today_in(timezone_name: str, now_utc: datetime) -> date:
     if now_utc.tzinfo is None:
         raise ValueError("now_utc must carry a timezone")
     return now_utc.astimezone(ZoneInfo(timezone_name)).date()
+
+
+class Scoped(Protocol):
+    carrier: str | None
+    port_code: str | None
+    equipment_type: str | None
+
+
+def pick_rule[R: Scoped](
+    rules: Iterable[R], carrier: str, port_code: str | None, equipment_type: str | None
+) -> R | None:
+    """The most specific rule that applies, in the order SPEC gives."""
+    by_scope = {(r.carrier, r.port_code, r.equipment_type): r for r in rules}
+    for scope in (
+        (carrier, port_code, equipment_type),
+        (carrier, port_code, None),
+        (carrier, None, None),
+        (None, None, None),
+    ):
+        if scope in by_scope:
+            return by_scope[scope]
+    return None
