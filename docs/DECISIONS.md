@@ -77,3 +77,15 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D34 | FastAPI's `app.frontend()` serves the React build when `STATIC_DIR` is set; unknown `/api` paths stay JSON 404 | Built in, includes the SPA fallback |
 | D35 | Render region Singapore, `autoDeployTrigger: checksPass`, queue policy `noeviction` | Near the user; no deploy on a red build; a queue must not drop jobs silently |
 | D36 | Uvicorn trusts `X-Forwarded-For` from the proxy (`--forwarded-allow-ips='*'`) | Without it all visitors share one rate-limit address. The header can be spoofed; see D31 |
+
+## Tech-lead decisions (M1 review, 2026-12-11)
+| # | Decision | Reason |
+|---|---|---|
+| D37 | Replaces D36: the rate-limit address comes from the header named by `CLIENT_IP_HEADER` (`CF-Connecting-IP` on Render), never `X-Forwarded-For` | Uvicorn with `*` takes the client-chosen first entry; bypass confirmed. Render behaviour is known from [community reports](https://github.com/johnbeynon/header-test), not official docs, so check it live (1.6b) |
+| D38 | At most 2 argon2 operations at once | 40 concurrent logins peaked at 1054 MB; the host has 512 MB |
+| D39 | A free-days override replaces only free days; without a matching rule the status stays `needs_rule`. Unknown results are null; closed containers have no days left | Rates and `count_from` only exist on rules |
+| D40 | Tiers start at day 1, are contiguous, and the last is open-ended | Every chargeable day has exactly one rate |
+| D41 | M2 shows a source only for free days; extracted-versus-user sources arrive with M3. Unknown or missing discharge port uses UTC and says so | All M2 values are typed by the user |
+| D42 | Manual entry rejects a bad ISO 6346 number; carrier, port, equipment and numbers are stored upper-case; port, equipment-only rules are not allowed | Exact matching for rule choice; LLM output still only warns (M3) |
+| D43 | Demo accounts older than 7 days are deleted when a new demo is created | No scheduler (D13); the session has expired by then |
+| D44 | Builders are subagents run by an orchestrator using `docs/PROMPTS.md`; review is a fresh read-only subagent prompted from the same file, replacing the `reviewer` agent file in D18 | The user wants no involvement; no configuration change needed |

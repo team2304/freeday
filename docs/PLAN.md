@@ -2,13 +2,13 @@
 
 Target: 2027-01-22 (see assumption A1). Hours are estimates. One task at a time.
 
-Every task ends: verify passes, `/finish-task` (commit and update STATUS), `/clear`.
-Verify commands are PowerShell, run from the project root, one line at a time.
+Every task ends: verify passes, then commit and update STATUS (builder subagents follow the Common block in PROMPTS.md).
+Verify commands are PowerShell, run from the project root, one line at a time. Run Python tools as `python -m <tool>` (D19).
 
 **Standard checks** (called "checks" below):
 ```
 uv run --directory backend ruff check .
-uv run --directory backend pytest
+uv run --directory backend python -m pytest
 npm --prefix frontend run lint
 npm --prefix frontend run test
 npm --prefix frontend run build
@@ -34,6 +34,7 @@ If a milestone slips by more than 3 days, cut inside it (listed per milestone) i
 | 1.4 Auth API (test first) | register, login, logout, me; argon2; httpOnly cookie; CSRF header; tests for bad password, duplicate email, no cookie | checks | Hash vs encrypt, cookie flags, CSRF |
 | 1.5 Auth UI | Register and login pages, protected route, error states | checks; manual register, reload, logout | Server state vs client state |
 | 1.6 Deploy | Docker image serving API, React build and an idle Celery worker; migrations run at start; live URL | Open URL, register, `/api/health` is 200; note memory use | Image layers, env config, cold start |
+| 1.7 Security fixes from review | Items in PROMPTS.md task 1.7, each with a test | checks; login burst stays under 350 MB | Proxy headers, memory-hard hashing |
 
 Cut if late: 1.5 styling. Needs from user: Docker (before 1.3); GitHub repo (1.2); Render and Neon accounts (1.6).
 

@@ -1,41 +1,47 @@
 # STATUS
 
-Updated: 2026-12-11
+Updated: 2026-12-11 (tech-lead review of M1)
 
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
-- 1.1 Repo and scaffold: FastAPI health, React health page, checks green, proxy verified (200).
-- 1.2 `finish-task` skill, format hook script (demonstrated by piping hook JSON), CI workflow.
-- 1.3 PostgreSQL, Alembic, `users` migration, test fixtures; upgrade, downgrade base, upgrade run against portable PostgreSQL 17.12.
-  - UNVERIFIED: `docker-compose.yml` has never run (no Docker).
-- 1.4 Auth API (register, login, logout, me), argon2, cookie, CSRF header, rate limits; tests first.
-- 1.5 Register and login pages, protected dashboard placeholder, logout. Driven in headless Edge against the real API: register, reload stays logged in, logout, wrong password, login.
+- 1.1 Repo and scaffold. 1.2 `finish-task` skill, format hook script, CI workflow. 1.3 PostgreSQL, Alembic, `users`. 1.4 Auth API. 1.5 Auth UI.
+- 1.6 local parts: `Dockerfile`, `.dockerignore`, `backend/start.sh`, `render.yaml`, `app/worker.py`, static file serving.
+
+## M1 review: FAIL (fix with task 1.7)
+Checks re-run by the tech-lead, all green: ruff check and format, 46 backend tests, alembic upgrade and check, lint, 10 frontend tests, build.
+CSRF, JWT handling, owner of secrets (none in git) and static path traversal held up under probing. Confirmed defects:
+1. High: rate limits bypassed by rotating `X-Forwarded-For` (`backend/start.sh`, `app/ratelimit.py`).
+2. High: 40 concurrent logins peak at 1054 MB (`app/security.py`), enough to kill the 512 MB host.
+3. Medium: a surrogate character in a password gives 500; every 422 echoes the password back.
+4. Medium: no request body limit (20 MB accepted).
+5. Low: a very long page path gives 500; no basic security headers.
+
+## Unverified
+- CI has never run (nothing pushed). Action tags in the workflow do exist.
+- Docker image never built; `docker-compose.yml` never run; `render.yaml` never applied; `start.sh` never run with real processes on Linux; Linux memory use; client address behind Render.
+- Format hook not active and never triggered live (optional).
 
 ## In progress
-- 1.6 Deploy: local parts written (`Dockerfile`, `.dockerignore`, `backend/start.sh`, `render.yaml`, `app/worker.py`, static file serving).
-  - Verified locally: app serving the React build in production mode (browser flow); worker ran a throwaway task against `scripts/dev_redis.py`; `start.sh` exit and SIGTERM handling with a stubbed `python`.
-  - UNVERIFIED: the Docker image has never been built; `render.yaml` has never been applied; `start.sh` has never run with the real processes on Linux; memory use on Linux (on Windows: API about 98 MB, idle worker about 82 MB); client address behind Render's proxy.
+- 1.6 Deploy: waits on the user's accounts; then task 1.6b.
 
 ## Next
-- You: the deploy steps below, then finish 1.6 (live checks, memory report, record the URL).
-- Then M2, task 2.1 (ask the tech-lead agent for the M2 prompts).
+- 1.7 security fixes, then 2.1 to 2.6. Prompts and orchestration rules are in `docs/PROMPTS.md`.
 
-## Deploy steps (yours; type secrets only into the dashboards)
-2. Create an empty public GitHub repository, add it as `origin`, push `main`, and check the CI run is green.
-3. Neon: create a project in the Singapore region; copy the direct (not pooled) connection string.
-4. Render: New > Blueprint, pick the repository. When asked, paste the connection string as `DATABASE_URL`. `JWT_SECRET` is generated. Check every item shows the Free plan; stop if anything asks for payment.
-5. Open the URL: `/api/health` is 200, register and log in work, logs show the worker `ready`. Note the memory graph.
+## Deploy steps (user only; type secrets only into the dashboards). Do 1.7 first.
+1. Create an empty public GitHub repository, add it as `origin`, push `main`, check CI is green.
+2. Neon: project in Singapore; copy the direct (not pooled) connection string.
+3. Render: New > Blueprint, pick the repository, paste the string as `DATABASE_URL`. Every item must show the Free plan; stop if anything asks for payment.
+4. `/api/health` is 200, register and log in work, logs show the worker `ready`. Note the memory graph.
 
-## Waiting on the user
-- Confirm or correct assumptions A1 (time) and A2 (experience) in DECISIONS.
-- Check your git email: it is set to a `.con` address, which looks like a typo for `.com`. All commits so far carry it; fix before pushing if wrong.
-- Docker Desktop is optional (it would verify `docker-compose.yml` and the image).
-- GitHub repository, Render and Neon accounts (above); Gemini API key before task 3.3.
+## Waiting on the user (none of it blocks 1.7 or M2)
+- Git email in all commits ends `.con`, probably a typo for `.com`. Fix before the first push.
+- GitHub repository, Neon and Render accounts; Gemini API key before 3.3.
+- Confirm assumptions A1 (time) and A2 (experience).
+- Optional: Docker Desktop.
 
-## Environment seen on 2026-12-11
-- Present: git 2.56, Python 3.12.10, uv 0.13, Node 26.13, npm 11, gh 2.104 (logged in)
-- Missing: Docker, WSL, psql (a portable PostgreSQL 17 is in `.localpg/`).
-- Smart App Control is on: use `python -m <tool>` (D19, D24). The commands in `docs/PLAN.md` still shows the short form for `pytest`, `alembic`, `uvicorn` and `celery`.
+## Environment
+- Python 3.12.10, uv 0.13, Node 26, gh logged in. No Docker, WSL or psql; portable PostgreSQL 17 in `.localpg/` (`scripts/pg.ps1`).
+- Smart App Control is on: use `python -m <tool>` (D19, D24).
 
 ## Blockers
-- None for M2.
+- None for 1.7 and M2.
