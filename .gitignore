@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+
+# Local PostgreSQL binaries, data and logs
+.localpg/
+*.log

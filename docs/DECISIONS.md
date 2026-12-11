@@ -1,0 +1,64 @@
+# Decisions
+
+## Assumptions (not confirmed by the user)
+**A1. Time.** **Assumption:** applications go out about 6 weeks from 2026-12-11 (target 2027-01-22), with 10 to 15 hours a week (about 70 hours).
+If only 2 to 3 weeks: do M1, M3 reduced to upload, extract, confirm, and a short README; drop tiered rates, retries UI and user testing. If 10+ weeks: add the stretch list.
+
+**A2. Experience.** **Assumption:** comfortable with Python and basic React; little real use of FastAPI, SQLAlchemy, Celery, Docker or CI; none with Neo4j or RabbitMQ.
+If stronger: shorten M1 and M2 and pull M4 earlier. If weaker (no React or SQL yet): add a week to M2 and cut tiered rates.
+
+**A3.** The user is 18 or older (required by the Gemini API terms).
+
+## Product and design
+| # | Decision | Reason |
+|---|---|---|
+| D1 | Keep the demurrage tracker direction | Hits LLM, Celery, SQL, logistics domain and failure handling with one small app |
+| D2 | Demurrage only, calendar days | One clock done correctly beats three done loosely |
+| D3 | Free days come from user-entered rules; discharge date is typed by the user | A B/L does not carry them; inventing them would be wrong |
+| D4 | Human confirms every extraction | LLM output is untrusted; also the best interview story |
+| D5 | A manual tracker ships before any LLM work | Useful on its own and de-risks the demo |
+| D6 | No Neo4j | No graph question in the product; Aura Free also pauses after 72 h idle. Revisit only for a real multi-hop need |
+| D7 | Redis protocol, not RabbitMQ | One fewer service; Celery code stays portable |
+
+## Stack
+| # | Decision | Reason |
+|---|---|---|
+| D8 | Python 3.12, uv, FastAPI, sync SQLAlchemy 2, psycopg 3, Alembic, pytest, ruff | Sync code is the same in API and Celery and easier to explain |
+| D9 | React, TypeScript, Vite, React Router, TanStack Query, Tailwind, Vitest; npm | Common, little ceremony, polling is built in |
+| D10 | One Docker image: FastAPI serves the React build and runs the Celery worker beside it | Render has no free background worker; same origin means no CORS |
+| D11 | Celery `--pool=solo` | Fits 512 MB and runs on Windows. Solo pool has no task time limits, so set HTTP timeouts on the LLM client |
+| D12 | PDFs stored in PostgreSQL (max 2 MB) | Free hosts have an ephemeral disk; R2 appears to need a card |
+| D13 | No Celery beat or scheduled work | The free service sleeps; status is computed on read |
+| D14 | Gemini Flash-Lite, model id from env (`gemini-3.5-flash-lite` to start); a fake provider for tests | Free, reads PDFs directly including scans. Groq not built as fallback |
+| D15 | Live extraction only for invited accounts; demo uses a stored result | Protects quota; Gemini unpaid terms bar personal data and require paid use for apps offered to EEA, UK or Swiss users |
+| D16 | Local Postgres and Redis through Docker Compose | Standard, matches CI. Fallback: native PostgreSQL plus a Windows Redis-compatible server |
+| D17 | Developer tool configuration stays out of the repository | The repository is about the product; each developer keeps their own setup |
+| D18 | A short finish-task checklist and automatic formatting; nothing more until a procedure repeats | Each earns its place |
+
+## Free tiers, checked 2026-12-11
+| Service | Use | What was found | Source | Confidence |
+|---|---|---|---|---|
+| Render web service | App | 750 h/month, sleeps after 15 min, about 1 min wake, disk is lost, no free background worker | https://render.com/docs/free | Official page |
+| Render Key Value | Queue | Free, one per workspace, not persisted | same | Official page |
+| Render Postgres | Not used | Expires after 30 days | same | Official page |
+| Neon | Database | 100 projects, 1 GB per project, 100 CU-hours/month, sleeps after 5 min | https://neon.com/docs/introduction/plans | Official page |
+| Gemini API | Extraction | Flash-Lite free of charge; free content used to improve products; human review possible | https://aistudio.google.com/docs/pricing and /docs/terms | Official. **Daily request limit NOT verified** (third parties say about 500 for Flash-Lite, 20 for Flash). Check AI Studio |
+| GitHub Actions | CI | Free on public repositories | https://docs.github.com/en/billing/concepts/product-billing/github-actions | Official page |
+| Docker Desktop | Local only | Free for personal use and education | https://docs.docker.com/subscription/desktop-license/ | Official page |
+| Upstash | Not used | 500K commands/month; Celery polls continuously | https://upstash.com/docs/redis/integrations/celery | Official page |
+| Hugging Face Docker Spaces | Not used | Now need a paid plan | https://huggingface.co/docs/hub/spaces-overview | Official page |
+| Groq | Not used | Current docs table shows 1K requests/day; blogs claim a cut to 100 from 2026-12-14 | https://console.groq.com/docs/rate-limits | **Cut NOT verified** |
+
+Not verified: whether Render asks for a card at signup; the Gemini daily limit; whether Docker Desktop installs cleanly on this machine's Windows build (26300, Home Single Language); memory use of API plus worker in 512 MB (measure in M1.6 and M3).
+
+If Render stops fitting: keep Neon, and run the worker on the developer machine for the demo video. If Gemini limits are too small: demo mode and manual entry still work.
+
+## Change log
+- 2026-12-11: initial plan.
+
+## Build decisions (made by the build session, 2026-12-11, without user review)
+| # | Decision | Reason |
+|---|---|---|
+| D19 | Run Python tools as `python -m <tool>` (pytest, uvicorn, alembic, celery); `ruff` works directly | Smart App Control on this machine blocks uv's unsigned `.exe` launchers (os error 4551). Changing that setting is a machine-wide choice we do not make |
+| D20 | ESLint plus Prettier, not the template's oxlint; TypeScript pinned to 6.0 | PLAN asks for ESLint; typescript-eslint does not support TypeScript 7 yet |
+| D21 | `httpx2` for FastAPI's TestClient | Starlette deprecates `httpx` for the test client |
