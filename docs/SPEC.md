@@ -62,18 +62,22 @@ Status and cost are computed on read, never stored, so they cannot go stale whil
 | `extractions` | id, job_id (unique), model, prompt_version, raw (JSONB), warnings (JSONB), confirmed_at |
 | `ports` (seed) | code (UN/LOCODE), name, timezone |
 
-Job status: `queued -> processing -> needs_review -> confirmed`, or `failed`. `queued` again on a retry.
+Job status: `queued -> processing -> needs_review -> confirmed`, or `failed`. An automatic retry puts the job back to `queued`; a manual retry creates a new job for the same document (D56).
 
 ## API (all under `/api`)
 | Method and path | Purpose |
 |---|---|
 | GET `/health` | Liveness. Does not touch the database |
 | POST `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/demo`; GET `/auth/me` | Auth |
+| POST `/auth/invite` | Redeem an invite code: grants `can_extract` (D54) |
+| GET `/ports` | Seeded ports with time zones |
 | GET, POST `/shipments`; GET, PATCH, DELETE `/shipments/{id}` | Shipments |
 | POST `/shipments/{id}/containers`; PATCH, DELETE `/containers/{id}` | Containers |
 | GET `/containers?status=&sort=` | Dashboard list with computed demurrage |
 | GET, POST `/rules`; PATCH, DELETE `/rules/{id}` | Free-time rules |
 | POST `/documents` (multipart) | Upload; returns 202 with job id |
+| GET `/documents`; DELETE `/documents/{id}` | My uploads with their latest job; delete one (its jobs and results go with it) |
+| GET `/samples/{name}` | Download one of the synthetic sample B/Ls (fixed list) |
 | GET `/jobs/{id}` | Poll status |
 | GET `/documents/{id}/file` | PDF for the review screen |
 | POST `/jobs/{id}/confirm` | Reviewed fields become a shipment and containers, one transaction |

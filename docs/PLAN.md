@@ -47,19 +47,23 @@ Cut if late: 1.5 styling. Needs from user: Docker (before 1.3); GitHub repo (1.2
 | 2.4 Dashboard API | `/containers` with computed status, filter, sort; no N+1 queries | checks; query-count test | N+1, joins |
 | 2.5 UI | Dashboard, shipment form, rules page; urgency visible without relying on colour | checks; manual walkthrough | Forms, query invalidation |
 | 2.6 Demo mode | `/auth/demo` creates a seeded throwaway account | Click "Try demo" on the live URL | Seeding, cleanup |
+| 2.7 Fixes from the M2 review | Items in PROMPTS.md task 2.7, each with a test; 401 mid-session checked in a real browser | checks; browser walkthrough | Cache vs observers, quotas |
 
-After 2.1, create the `reviewer` agent and use it before each finish. Cut if late: tiers (single rate), 2.5 rules page (seeded rules only).
+Review is a fresh read-only subagent after every task (D44). Cut if late: tiers (single rate), 2.5 rules page (seeded rules only).
 
 ## M3: Extraction
+Order (D63): 3.1, 3.2, 3.3, 3.4, 3.5 all run on the fake provider; 3.3b waits for the Gemini key.
+
 | Task | Acceptance | Verify | Understand |
 |---|---|---|---|
-| 3.1 Samples and upload | 3 synthetic B/L PDFs (one scanned-looking); upload with all checks in SPEC; sha256 dedupe | checks | Never trust uploads |
-| 3.2 Celery pipeline with fake provider | Job states, claim, retries, backoff, startup requeue; tests for duplicate delivery and crash mid-job | checks; kill the worker mid-job and see recovery | At-least-once delivery, idempotency |
-| 3.3 Gemini provider | Pydantic schema, versioned prompt, timeouts, error mapping, validators; `scripts/eval` reports field accuracy on samples | `uv run --directory backend python -m scripts.eval` | Structured output, injection, evaluation |
-| 3.4 Review screen | PDF beside editable fields, warnings shown, confirm in one transaction, failed state with retry and manual entry | checks; upload all samples end to end | Human in the loop, transactions |
-| 3.5 Deploy and demo path | Invite-code access, daily caps, demo uses stored result | Run the flow on the live URL | Quota design |
+| 3.1 Samples, upload, invite | 3 synthetic B/L PDFs (one scanned-looking) with expected JSON; upload with all checks in SPEC and D53; sha256 dedupe; invite code grants `can_extract` | checks | Never trust uploads |
+| 3.2 Celery pipeline with fake provider | Job states, claim, fencing, retries, backoff, startup requeue (D55); tests for duplicate delivery and crash mid-job | checks; kill the worker mid-job and see recovery | At-least-once delivery, idempotency |
+| 3.3 Gemini provider, offline | Schema, versioned prompt, timeout, error mapping, validators (D57, D58); `scripts.eval` reports field accuracy (fake provider now) | `uv run --directory backend python -m scripts.eval` | Structured output, injection, evaluation |
+| 3.4 Review screen | Upload screen, PDF beside editable fields, warnings, confirm in one transaction, failed state with retry and manual entry | checks; all samples end to end in a browser | Human in the loop, transactions |
+| 3.5 Caps and demo path | Daily and storage caps (D61), demo stored result (D62), deploy settings | checks; demo walkthrough | Quota design |
+| 3.3b Live Gemini check | Eval on the real model, error shapes confirmed, prompt tuned if needed | `python -m scripts.eval --provider gemini` | Measuring an LLM |
 
-Needs from user: Gemini API key (before 3.3). Cut if late: scanned sample, retry button.
+Needs from user: Gemini API key (3.3b only). Cut if late: scanned sample, retry button.
 
 ## M4: Hardening and users
 | Task | Acceptance | Verify |

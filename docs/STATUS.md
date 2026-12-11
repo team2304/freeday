@@ -1,56 +1,59 @@
 # STATUS
 
-Updated: 2026-12-11 (M2 built; awaiting tech-lead review)
+Updated: 2026-12-11 (tech-lead review of 1.7 and M2; M3 prompts written)
 
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
-- 1.1 Repo and scaffold. 1.2 `finish-task` skill, format hook script, CI workflow. 1.3 PostgreSQL, Alembic, `users`. 1.4 Auth API. 1.5 Auth UI.
-- 1.7 Security fixes (all six review items). 40 concurrent logins: server peak 220 MB (Windows).
-- 2.1 Demurrage engine (`app/demurrage.py`).
-- 2.2 Shipments and containers API, migration 0002 (ports seed).
-- 2.3 Free-time rules API, migration 0003, `pick_rule`.
-- 2.4 Dashboard API `GET /api/containers`.
-- 2.5 UI: dashboard, shipments, rules, 401 handling. Walked through in headless Chrome at 375 px.
-- 2.6 Demo mode: `POST /api/auth/demo`, sample data, Try demo button, banner.
-- M2 self-review fix: non-numeric free days are no longer sent as null.
-- 1.6 local parts: `Dockerfile`, `.dockerignore`, `backend/start.sh`, `render.yaml`, `app/worker.py`, static file serving.
+- M1: 1.1 to 1.5; 1.6 local parts (`Dockerfile`, `start.sh`, `render.yaml`, Celery app, static serving); 1.7 security fixes.
+- M2 built: 2.1 engine, 2.2 shipments and containers, 2.3 rules, 2.4 dashboard API, 2.5 UI, 2.6 demo mode. Fixes for the review below are task 2.7.
 
-## M1 review: FAIL (fix with task 1.7)
-Checks re-run by the tech-lead, all green: ruff check and format, 46 backend tests, alembic upgrade and check, lint, 10 frontend tests, build.
-CSRF, JWT handling, owner of secrets (none in git) and static path traversal held up under probing. Confirmed defects:
-1. High: rate limits bypassed by rotating `X-Forwarded-For` (`backend/start.sh`, `app/ratelimit.py`).
-2. High: 40 concurrent logins peak at 1054 MB (`app/security.py`), enough to kill the 512 MB host.
-3. Medium: a surrogate character in a password gives 500; every 422 echoes the password back.
-4. Medium: no request body limit (20 MB accepted).
-5. Low: a very long page path gives 500; no basic security headers.
+## Review of 1.7: PASS
+Re-probed by the tech-lead against a running server (uvicorn with `--no-proxy-headers`, as in `start.sh`):
+- Rotating `X-Forwarded-For`: register 5 then 429; login 20 then 429 with XFF, CF-Connecting-IP, X-Real-IP and Forwarded all rotated. With `CLIENT_IP_HEADER=CF-Connecting-IP`: rotating XFF still 5 then 429; requests without the header share one bucket.
+- 40 concurrent logins from 40 different client addresses (all went through argon2): peak 223 MB, start 159 MB. 30 concurrent demo creations: peak 225 MB, all 201.
+- 422 never echoes the password; lone surrogates in password, email or field name give 422.
+- 70 KB body 413; chunked 1.6 MB 413; GET with a 200 KB body 413. The 413 for a body with a length is plain text (fix in 2.7).
+- Paths of 301, 1206, 5005 and 20001 characters: 404 JSON. SPA fallback works for browser requests. Security headers on 200, 404, 413, 422.
+
+## Review of M2: FAIL (fix with task 2.7)
+Checks re-run, all green: ruff check and format, 286 backend tests, alembic upgrade, check, downgrade base and upgrade, lint, 24 frontend tests, build.
+Held up: owner isolation on every route (other user's id and a missing id both 404; my rules never apply to another user's containers); ids of 2^31, 2^63, 2^70, 0 and -1 are 404; input validation (rates, tiers, scope, dates, NUL, override, unknown fields); the engine matched 20 hand-worked cases (both `count_from`, free days 0, tier edges at 5 and 6 days, a 30-day overstay, gate-out on and after the last free day, month, year and 29 February) and the API matched 6 more at USLAX and an unknown port; the constant query count; demo: all six statuses, 10/hour per address, 100 in total, cleanup removes only demo users older than 7 days with their data, no password login.
+Confirmed defects:
+1. High: after a 401 in the middle of a session (session expired, demo account removed, logged out in another tab), every page shows "Loading…" forever with the old email in the header; even Log out does not leave. Only a reload helps. Reproduced twice in Chrome. The Vitest test passes but does not reproduce it (`frontend/src/api/queryClient.ts`: `client.clear()` runs before the user is set to null).
+2. Medium: a gate-out date in the future is accepted; the container shows Closed with 59 chargeable days and USD 8626.50 on 2026-12-11 and drops to the bottom of the list (D49).
+3. Medium: no per-account caps. A demo account (no sign-up) can add rows without limit; with 20,000 containers one dashboard call took 5.9 s and four parallel calls added 150 MB on this laptop (D51).
+4. Medium: the demo daily total of 100 is in memory and resets on every restart (D52).
+5. Low: container number typed as printed (`CSQU 305438 3`) fails with "String should have at most 11 characters" (D50).
+6. Low: a tier error says "Input should be a valid decimal" without naming the tier, and no input is marked; a non-JSON error (plain-text 413, 500) shows "Cannot reach the server."
 
 ## Unverified
-- CI has never run (nothing pushed). Action tags in the workflow do exist.
-- Docker image never built; `docker-compose.yml` never run; `render.yaml` never applied; `start.sh` never run with real processes on Linux; Linux memory use; client address behind Render.
-- M2 UI was walked through in headless Chrome at 375 px (register, rule, shipment, container, gate-out), not on a deployed host. The 413 response is plain text, which the UI would show as unreachable (no screen sends 64 KB yet).
-- Format hook not active and never triggered live (optional).
+- CI has never run (nothing pushed). Docker image never built; `render.yaml` never applied; `start.sh` never run on Linux; Linux memory use; client address behind Render (1.6b).
+- Gemini Flash-Lite daily request limit (only shown inside AI Studio).
+- Format hook not active (optional).
 
 ## In progress
-- 1.6 Deploy: waits on the user's accounts; then task 1.6b.
+- Nothing. Next builder task: 2.7.
 
 ## Next
-- Tech-lead review of M2, then M3 prompts. Ideas noted: per-user caps on shipments and containers and on demo data volume (M4); login holds a DB connection while waiting for an argon2 slot; sort `cost` groups by currency.
+Run in order with the Common block and a Review subagent after each (PROMPTS.md): 2.7, 3.1, 3.2, 3.3, 3.4, 3.5. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
+Ideas kept for M4: login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
 
-## Deploy steps (user only; type secrets only into the dashboards). Do 1.7 first.
-1. Create an empty public GitHub repository, add it as `origin`, push `main`, check CI is green.
+## Deploy steps (user only; type secrets only into the dashboards)
+1. Fix the git identity first (see below). Create an empty public GitHub repository, add it as `origin`, push `main`, check CI is green.
 2. Neon: project in Singapore; copy the direct (not pooled) connection string.
-3. Render: New > Blueprint, pick the repository, paste the string as `DATABASE_URL`. Every item must show the Free plan; stop if anything asks for payment.
-4. `/api/health` is 200, register and log in work, logs show the worker `ready`. Note the memory graph.
+3. Render: New > Blueprint, pick the repository, paste the string as `DATABASE_URL`. Every item must show the Free plan; stop if anything asks for payment. After M3 also set `INVITE_CODES` and, once you have one, `GEMINI_API_KEY`.
+4. `/api/health` is 200, register and log in work, logs show the worker `ready`. Note the memory graph. Then run task 1.6b.
 
-## Waiting on the user (none of it blocks 1.7 or M2)
-- Git email in all commits ends `.con`, probably a typo for `.com`. Fix before the first push.
-- GitHub repository, Neon and Render accounts; Gemini API key before 3.3.
+## Waiting on the user (nothing here blocks 2.7 to 3.5)
+- Git identity: every commit is authored `(old placeholder identity)`, with literal braces and `.con`. Fix `git config user.name` and `user.email` before the first push; the unpushed history can be re-authored then.
+- GitHub repository, Neon and Render accounts (1.6). A Gemini API key from AI Studio (3.3b only); also read the daily limit shown there.
 - Confirm assumptions A1 (time) and A2 (experience).
 - Optional: Docker Desktop.
 
 ## Environment
-- Python 3.12.10, uv 0.13, Node 26, gh logged in. No Docker, WSL or psql; portable PostgreSQL 17 in `.localpg/` (`scripts/pg.ps1`).
+- Python 3.12.10, uv 0.13, Node 26, gh logged in. No Docker, WSL or psql on PATH; portable PostgreSQL 17 in `.localpg/` (`scripts/pg.ps1`).
 - Smart App Control is on: use `python -m <tool>` (D19, D24).
+- The local `freeday` database was reset (downgrade base, upgrade) during this review; it holds only test accounts.
 
 ## Blockers
-- None for 1.7 and M2.
+- None for 2.7 to 3.5.
