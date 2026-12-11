@@ -94,3 +94,6 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | # | Decision | Reason |
 |---|---|---|
 | D45 | Page paths over 1024 characters, or with a part over 255, are 404 before the file lookup. Security headers wrap the whole middleware stack | The lookup raised 500 on Windows; 413 and 500 responses must carry the headers too |
+| D46 | The demo seeds two carrier rules and no default rule; a third carrier has none, so all six statuses show | PROMPTS asks for a default rule and every status; with a default rule `needs_rule` can never appear. Showing every status wins |
+| D47 | Ids beyond 32 bits are a 404, not a 500; dates are limited to 2000-2100; text rejects control characters and lone surrogates | Postgres raises on an out-of-range integer, on NUL, and date arithmetic can overflow |
+| D48 | Dashboard cost sort groups by currency (alphabetical), then amount descending, unknown last | Currencies are never converted or compared |
