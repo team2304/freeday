@@ -66,3 +66,9 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D23 | Without Docker, use EDB's PostgreSQL 17 binaries zip in `.localpg/`, run by `scripts/pg.ps1` (checksum pinned; extends D16). `docker-compose.yml` stays | Official, signed by EnterpriseDB, no admin rights |
 | D24 | SQLAlchemy 2.0, not 2.1; on Windows psycopg may run in pure-Python mode against the portable `libpq.dll` | Smart App Control blocks the unsigned compiled extensions of SQLAlchemy 2.1 and `psycopg-binary`. 2.0 falls back to pure Python by itself. Linux (CI, deploy) uses the compiled versions |
 | D25 | Tests create and migrate `freeday_test` themselves and roll back each test | Same behaviour with compose, the portable server and CI, with no init scripts |
+| D26 | Libraries: `argon2-cffi`, `PyJWT`, `limits`, `email-validator` | Maintained, small, easy to explain |
+| D27 | Session: HS256 JWT, 7 days, cookie `session`. Logout clears the cookie; tokens are not revocable server-side | No session table needed. A stolen token stays valid until it expires |
+| D28 | `JWT_SECRET` (min 32 chars) required unless `ENVIRONMENT=local`; local without it gets a random key per process | No known default key. Set it in `.env` to stay logged in across restarts |
+| D29 | CSRF: every POST, PUT, PATCH, DELETE needs header `X-FreeDay-CSRF`, enforced by middleware; no CORS | New routes are protected without anyone remembering to |
+| D30 | Passwords 10 to 128 characters; email stored lowercase; duplicate registration answers 409 | Without email verification, hiding that an account exists is not practical; the rate limit slows probing |
+| D31 | Rate limits in memory: login 10/min per email and 20/min per address, register 5/hour per address | One process. Revisit in M4: behind a proxy the address may be spoofable, and the per-email limit lets someone lock a user out for a minute |

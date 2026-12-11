@@ -8,12 +8,13 @@ Updated: 2026-12-11
 - 1.2 `finish-task` skill, format hook script (demonstrated by piping hook JSON), CI workflow.
 - 1.3 PostgreSQL, Alembic, `users` migration, test fixtures; upgrade, downgrade base, upgrade run against portable PostgreSQL 17.12.
   - UNVERIFIED: `docker-compose.yml` has never run (no Docker).
+- 1.4 Auth API (register, login, logout, me), argon2, cookie, CSRF header, rate limits; tests first.
 
 ## In progress
 - Nothing.
 
 ## Next
-- Task 1.4.
+- Task 1.5.
 
 ## Waiting on the user
 - Confirm or correct assumptions A1 (time) and A2 (experience) in DECISIONS.

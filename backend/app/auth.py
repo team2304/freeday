@@ -1,0 +1,110 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app import ratelimit
+from app.config import get_settings
+from app.db import get_session
+from app.models import User
+from app.security import (
+    TOKEN_LIFETIME,
+    create_token,
+    hash_password,
+    read_token,
+    verify_password,
+)
+
+COOKIE = "session"
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+DbSession = Annotated[Session, Depends(get_session)]
+
+
+def not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("Password cannot be only spaces")
+    return value
+
+
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
+
+
+class Registration(BaseModel):
+    email: Email
+    password: Annotated[str, Field(min_length=10, max_length=128), AfterValidator(not_blank)]
+
+
+class Login(BaseModel):
+    email: Email
+    password: Annotated[str, Field(max_length=128)]
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    is_demo: bool
+    can_extract: bool
+
+
+def current_user(db: DbSession, session: Annotated[str | None, Cookie()] = None) -> User:
+    """Dependency for every route that needs a logged-in user."""
+    user_id = read_token(session) if session else None
+    user = db.get(User, user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(401, "Not logged in.")
+    return user
+
+
+CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def cookie_flags() -> dict:
+    # JavaScript cannot read it (httponly); other sites' POSTs do not send it (lax).
+    secure = get_settings().environment != "local"
+    return {"httponly": True, "samesite": "lax", "secure": secure, "path": "/"}
+
+
+def start_session(response: Response, user: User) -> None:
+    max_age = int(TOKEN_LIFETIME.total_seconds())
+    response.set_cookie(COOKIE, create_token(user.id), max_age=max_age, **cookie_flags())
+
+
+@router.post("/register", status_code=201, response_model=UserOut)
+def register(body: Registration, request: Request, response: Response, db: DbSession) -> User:
+    ratelimit.check("5/hour", "register", ratelimit.client_address(request))
+    user = User(email=body.email, password_hash=hash_password(body.password))
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "An account with this email already exists.") from None
+    start_session(response, user)
+    return user
+
+
+@router.post("/login", response_model=UserOut)
+def login(body: Login, request: Request, response: Response, db: DbSession) -> User:
+    ratelimit.check("20/minute", "login-address", ratelimit.client_address(request))
+    ratelimit.check("10/minute", "login-email", body.email)
+    user = db.scalar(select(User).where(User.email == body.email))
+    if not verify_password(body.password, user.password_hash if user else None):
+        raise HTTPException(401, "Wrong email or password.")
+    start_session(response, user)
+    return user
+
+
+@router.post("/logout", status_code=204)
+def logout(response: Response) -> None:
+    response.delete_cookie(COOKIE, **cookie_flags())
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: CurrentUser) -> User:
+    return user

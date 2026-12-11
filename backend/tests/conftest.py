@@ -6,10 +6,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import Session
 
-from app.db import normalize_url
+from app import ratelimit
+from app.db import get_session, normalize_url
+from app.main import app
 
 TEST_DATABASE_URL = normalize_url(
     os.environ.get(
@@ -57,3 +60,13 @@ def db_session(engine):
         with Session(bind=connection, join_transaction_mode="create_savepoint") as session:
             yield session
         transaction.rollback()
+
+
+@pytest.fixture
+def client(db_session):
+    """An API client on the rolled-back test database that sends the CSRF header."""
+    ratelimit.reset()
+    app.dependency_overrides[get_session] = lambda: db_session
+    with TestClient(app, headers={"X-FreeDay-CSRF": "1"}) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
