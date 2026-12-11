@@ -337,3 +337,33 @@ test('no banner for an ordinary account', async () => {
   await screen.findByRole('heading', { name: 'Dashboard' })
   expect(screen.queryByText(/Demo account/)).not.toBeInTheDocument()
 })
+
+test('a mistyped override is sent as typed, so the server rejects it, not cleared', async () => {
+  const fetchMock = fakeApi({
+    ...loggedIn,
+    'GET /api/ports': () => Response.json([]),
+    'GET /api/shipments/5': () => Response.json(detail),
+    'POST /api/shipments/5/containers': () =>
+      Response.json(
+        {
+          detail: [{ loc: ['body', 'free_days_override'], msg: 'Input should be a valid integer' }],
+        },
+        { status: 422 },
+      ),
+  })
+  renderAt('/shipments/5')
+  await userEvent.type(
+    await screen.findByLabelText('Container number', { selector: '#new-number' }),
+    'MSCU6639870',
+  )
+  await userEvent.type(
+    screen.getByLabelText('Free days override', { selector: '#new-free_days_override' }),
+    'abc',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Add container' }))
+
+  expect(await screen.findByText('Input should be a valid integer')).toBeInTheDocument()
+  expect(callsTo(fetchMock, 'POST', '/api/shipments/5/containers')[0].free_days_override).toBe(
+    'abc',
+  )
+})

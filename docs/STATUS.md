@@ -12,6 +12,7 @@ Updated: 2026-12-11 (tech-lead review of M1)
 - 2.4 Dashboard API `GET /api/containers`.
 - 2.5 UI: dashboard, shipments, rules, 401 handling. Walked through in headless Chrome at 375 px.
 - 2.6 Demo mode: `POST /api/auth/demo`, sample data, Try demo button, banner.
+- M2 self-review fix: non-numeric free days are no longer sent as null.
 - 1.6 local parts: `Dockerfile`, `.dockerignore`, `backend/start.sh`, `render.yaml`, `app/worker.py`, static file serving.
 
 ## M1 review: FAIL (fix with task 1.7)

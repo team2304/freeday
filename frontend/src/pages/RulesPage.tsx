@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useRules, useWrite } from '../api/data'
+import { toInt } from '../api/numbers'
 import type { Rule } from '../api/types'
 import Field from '../components/Field'
 import FormError from '../components/FormError'
@@ -40,8 +41,6 @@ const toDraft = (rule: Rule): Draft => ({
 })
 
 const orNull = (value: string) => (value.trim() === '' ? null : value)
-// A non-number becomes NaN, which JSON turns into null, and the server then rejects it.
-const toInt = (value: string) => (value.trim() === '' ? null : Number(value))
 
 const toBody = (d: Draft) => ({
   carrier: orNull(d.carrier),

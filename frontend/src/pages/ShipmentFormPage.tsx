@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
+import { toInt } from '../api/numbers'
 import { useShipment, usePorts, useWrite } from '../api/data'
 import type { Container, Shipment, ShipmentDetail } from '../api/types'
 import Field from '../components/Field'
@@ -168,9 +169,7 @@ function ContainerForm({
         iso_type: orNull(d.iso_type),
         discharge_date: orNull(d.discharge_date),
         gate_out_date: orNull(d.gate_out_date),
-        // A non-number is sent as is, so the server says what is wrong.
-        free_days_override:
-          orNull(d.free_days_override) === null ? null : Number(d.free_days_override),
+        free_days_override: toInt(d.free_days_override),
       }),
     },
   )
