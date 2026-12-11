@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     environment: str = "local"
     # The default matches docker-compose.yml and scripts/pg.ps1.
     database_url: str = "postgresql+psycopg://freeday:freeday@127.0.0.1:5432/freeday"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    # The built React app. Set in the Docker image; unset in development, where Vite serves it.
+    static_dir: str | None = None
     # Signs the login token. Required outside local development.
     jwt_secret: SecretStr | None = None
 

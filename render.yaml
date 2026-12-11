@@ -1,0 +1,28 @@
+# Render Blueprint. Free plans only. The database is on Neon, so none is declared here.
+services:
+  - type: web
+    name: freeday
+    runtime: docker
+    plan: free
+    region: singapore # create the Neon project in the same region
+    autoDeployTrigger: checksPass # deploy only after CI passes
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # paste the Neon connection string in the dashboard
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: freeday-queue
+          property: connectionString
+
+  - type: keyvalue
+    name: freeday-queue
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction # a queue must not silently drop jobs
+    ipAllowList: [] # internal connections only
