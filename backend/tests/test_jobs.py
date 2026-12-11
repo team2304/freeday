@@ -294,6 +294,45 @@ def test_invalid_output_twice_fails(db_session, run, queue):
     assert queue.sent == [(job_id, 0)]
 
 
+class Sequence(FakeProvider):
+    """Raises the given errors in order, then answers normally."""
+
+    def __init__(self, *errors):
+        super().__init__()
+        self.errors = list(errors)
+
+    def extract(self, pdf):
+        if self.errors:
+            raise self.errors.pop(0)
+        return super().extract(pdf)
+
+
+def test_invalid_output_is_retried_once_per_job_even_with_other_errors_between(
+    db_session, run, queue
+):
+    job_id = make_job(db_session)
+    provider = Sequence(InvalidOutput(), Transient("timeout"), InvalidOutput())
+
+    for _ in range(3):
+        run(job_id, provider)
+
+    assert state(db_session, job_id) == ("failed", 3, "invalid_output")
+    assert queue.sent == [(job_id, 0), (job_id, 60)]
+
+
+def test_a_first_invalid_output_after_a_transient_error_still_gets_its_retry(
+    db_session, run, queue
+):
+    job_id = make_job(db_session)
+    provider = Sequence(Transient("timeout"), InvalidOutput())
+
+    for _ in range(3):
+        run(job_id, provider)
+
+    assert state(db_session, job_id) == ("needs_review", 3, None)
+    assert queue.sent == [(job_id, 30), (job_id, 0)]
+
+
 def test_a_reply_that_fails_our_schema_counts_as_invalid_output(db_session, run, queue):
     job_id = make_job(db_session)
 

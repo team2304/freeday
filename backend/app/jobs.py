@@ -137,14 +137,15 @@ def run_job(
             # Delivered again and again, for example by a worker that keeps crashing on it.
             finish(db, job_id, attempt, "too_many_attempts", retry_in=None, enqueue_job=enqueue_job)
             return
-        pdf, last_error = db.execute(
-            select(Document.content, ExtractionJob.error_code)
+        pdf, invalid_outputs = db.execute(
+            select(Document.content, ExtractionJob.invalid_outputs)
             .join(ExtractionJob.document)
             .where(ExtractionJob.id == job_id)
         ).one()
         db.commit()  # no transaction stays open while the provider works (up to a minute)
 
         retry_in = None
+        extra: dict = {}
         try:
             result = (provider or get_provider()).extract(pdf)
             try:
@@ -157,8 +158,9 @@ def run_job(
                 retry_in = RETRY_BASE_SECONDS * 2 ** (attempt - 1)
         except InvalidOutput:
             code = "invalid_output"
-            if last_error != "invalid_output" and attempt < MAX_ATTEMPTS:
-                retry_in = 0  # once only, at once
+            extra = {"invalid_outputs": ExtractionJob.invalid_outputs + 1}
+            if invalid_outputs == 0 and attempt < MAX_ATTEMPTS:
+                retry_in = 0  # once per job, at once
         except QuotaExhausted:
             code = "quota_exhausted"  # a retry today cannot help
         except ProviderConfig:
@@ -170,7 +172,7 @@ def run_job(
         else:
             save_result(db, job_id, attempt, fields, result.model)
             return
-        finish(db, job_id, attempt, code, retry_in, enqueue_job)
+        finish(db, job_id, attempt, code, retry_in, enqueue_job, **extra)
 
 
 def save_result(
@@ -197,14 +199,21 @@ def save_result(
 
 
 def finish(
-    db: Session, job_id: int, attempt: int, code: str, retry_in: float | None, enqueue_job: Enqueue
+    db: Session,
+    job_id: int,
+    attempt: int,
+    code: str,
+    retry_in: float | None,
+    enqueue_job: Enqueue,
+    **extra,
 ) -> None:
-    """Back to the queue with `code` noted (retry_in seconds), or failed for good."""
+    """Back to the queue with `code` noted (retry_in seconds), or failed for good. `extra`
+    holds more columns to set in the same fenced update."""
     if retry_in is None:
         values = {"status": "failed", "finished_at": func.now()}
     else:
         values = {"status": "queued"}
-    if not fenced_update(db, job_id, attempt, error_code=code, **values):
+    if not fenced_update(db, job_id, attempt, error_code=code, **values, **extra):
         db.rollback()
         return
     db.commit()

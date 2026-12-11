@@ -206,6 +206,21 @@ def test_with_a_gemini_key_upload_works(carol, enqueued, monkeypatch):
     assert upload(carol, pdf()).status_code == 202
 
 
+def test_a_decompression_bomb_is_refused_and_not_stored(carol, db_session, enqueued, monkeypatch):
+    from app import pdfcheck
+    from tests.test_pdfcheck import bomb
+
+    monkeypatch.setattr(pdfcheck, "TIMEOUT_SECONDS", 1)
+    content = bomb(streams=8, megabytes=pdfcheck.MAX_STREAM_BYTES // MiB - 1)
+
+    response = upload(carol, content)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Not a readable PDF."
+    assert count(db_session, Document) == 0
+    assert enqueued == []
+
+
 def test_the_documents_cap_matches_the_decision():
     assert caps.MAX_DOCUMENTS == 20
 

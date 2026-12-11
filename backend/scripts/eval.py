@@ -3,8 +3,9 @@
     uv run --directory backend python -m scripts.eval [--provider fake|gemini]
 
 Comparison is an exact match after normalising: container numbers as stored (D50), every other
-value trimmed, single-spaced and upper case. Container numbers count one each; ISO types count
-once per sample (the same types, in any order). It is a report: it exits 0 whatever the scores.
+value trimmed, single-spaced and upper case. Container numbers score found / (expected +
+invented), so a wrong, invented or repeated number lowers it; ISO types count once per sample
+(the same types, in any order). It is a report: it exits 0 whatever the scores.
 With --provider gemini it makes one live call per sample and refuses to run without a key.
 """
 
@@ -41,12 +42,12 @@ def _norm(value: object) -> str | None:
     return " ".join(value.split()).upper() if isinstance(value, str) else None
 
 
-def _numbers(fields: dict) -> set[str]:
-    return {
+def _numbers(fields: dict) -> Counter:
+    return Counter(
         normalize_container_number(c["number"])
         for c in fields.get("containers") or []
         if isinstance(c.get("number"), str)
-    }
+    )
 
 
 def _iso_types(fields: dict) -> Counter:
@@ -59,8 +60,10 @@ def score(truth: dict, got: dict) -> dict[str, tuple[int, int]]:
     for field in TEXT_FIELDS:
         if field in truth:
             scores[field] = (int(_norm(truth[field]) == _norm(got.get(field))), 1)
-    expected = _numbers(truth)
-    scores["container_numbers"] = (len(expected & _numbers(got)), len(expected))
+    # Found over (expected + invented): a missing, wrong, invented or repeated number each
+    # count against the score. Counters, so a number listed twice counts twice.
+    expected, found = _numbers(truth), _numbers(got)
+    scores["container_numbers"] = ((expected & found).total(), (expected | found).total())
     if truth.get("containers"):
         scores["iso_types"] = (int(_iso_types(truth) == _iso_types(got)), 1)
     return scores

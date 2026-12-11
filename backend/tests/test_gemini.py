@@ -92,6 +92,45 @@ def test_the_client_has_a_60_second_timeout_and_no_retries_of_its_own():
     assert options.retry_options.attempts == 1  # 1 means no retry: Celery retries (D55)
 
 
+def test_the_real_client_is_built_with_those_options(monkeypatch):
+    from google import genai
+
+    built = []
+
+    class Client:
+        def __init__(self, **kwargs):
+            built.append(kwargs)
+            self.interactions = SimpleNamespace(create=lambda **_: reply(json.dumps(TRUTH)))
+
+    monkeypatch.setattr(genai, "Client", Client)
+
+    GeminiProvider(api_key=KEY, model="gemini-test").extract(PDF)
+
+    [kwargs] = built
+    assert kwargs["api_key"] == KEY
+    assert kwargs["http_options"].timeout == 60_000
+    assert kwargs["http_options"].retry_options.attempts == 1
+
+
+def test_the_client_is_built_once_and_reused(monkeypatch):
+    from google import genai
+
+    built = []
+
+    class Client:
+        def __init__(self, **kwargs):
+            built.append(kwargs)
+            self.interactions = SimpleNamespace(create=lambda **_: reply(json.dumps(TRUTH)))
+
+    monkeypatch.setattr(genai, "Client", Client)
+    gemini = GeminiProvider(api_key=KEY, model="gemini-test")
+
+    gemini.extract(PDF)
+    gemini.extract(PDF)
+
+    assert len(built) == 1
+
+
 def test_the_request_sends_the_pdf_inline_with_the_prompt_and_schema():
     gemini, create = provider(reply(json.dumps(TRUTH)))
 

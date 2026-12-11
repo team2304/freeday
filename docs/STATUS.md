@@ -10,7 +10,7 @@ Updated: 2026-12-12 (task 3.3 built)
   - 401 mid-session: `queryClient.ts` sets the user to null before removing the other queries. Browser repro in headless Chrome (built app, uvicorn `--no-proxy-headers`, at 1280 and 375 px): Try demo, logout behind the app's back, click Rules: login page after about 130 ms, no old email, no "Loading…", still there 2 s later; Try demo again and Log out work. The same script against a build of the old `queryClient.ts` stayed on /rules with the old email.
   - Gate-out later than today in `Pacific/Kiritimati` is 422 on create and on PATCH after merging (D49). Container numbers drop spaces and hyphens (`app.fields.normalize_container_number`, D50). Caps in `app/caps.py`: 200 shipments, 1000 containers, 50 rules, 409 (D51). Demo daily total counted in `users` over 24 hours, 429 with Retry-After; hash first (D52, D66). Every 413 is JSON (D65). Non-JSON errors show the status (D64). Tier errors name the tier and mark the input.
   - Checked live: `csqu 305438-3` stored as CSQU3054383; gate-out of Kiritimati's tomorrow 422, its today 201; 70 KB POST to an API route and to a page address both 413 JSON with headers; a bad Tier 2 rate shows "Tier 2: Input should be a valid decimal" with that input marked.
-- 3.1 Samples, upload and invite codes (D69 to D73). Review: FAIL 2026-12-12 (decompression bomb, see "Review of 3.1 to 3.3").
+- 3.1 Samples, upload and invite codes (D69 to D73). Review: FAIL 2026-12-12 (decompression bomb, see "Review of 2.7, 3.1, 3.2, 3.3"); fixed in 3.1b.
   - `backend/scripts/make_samples.py` (fpdf2, Pillow; dev only) writes `backend/app/samples/`: bl-1 (1 page, 2 containers, INNSA), bl-2 (2 pages, table split, `TGHU 123456 7`, the "NOTE TO AI" line, SGSIN), bl-3-scanned (image only, rotated, USLAX), each with `.expected.json`; all under 41 KB.
   - Migration 0004 (`documents`, `extraction_jobs`). Routes: POST/GET `/api/documents`, GET `/api/documents/{id}/file`, DELETE `/api/documents/{id}`, GET `/api/jobs/{id}`, GET `/api/samples/{name}`, POST `/api/auth/invite`. `app.jobs.enqueue` is a no-op until 3.2.
 - 3.2 Celery pipeline with the fake provider (D55 to D58). Review: PASS 2026-12-12.
@@ -24,6 +24,11 @@ Updated: 2026-12-12 (task 3.3 built)
   - `scripts/eval.py`: fake gives 27/28, the only miss the planted bl-2 number (warning shown), injection did not change the carrier; `--provider gemini` without a key exits 2 with a message.
   - Checked offline: the real SDK client sent our request to a closed local port (never Google) with 1 attempt and the set timeout; it got past the SDK's request validation and failed at the connection, mapped to `Transient("provider_error")`.
   - The SDK is slow to import here (16 to 70 s cold, against 20 s for `import fastapi` on the same busy machine), so it is imported only when the worker builds a real client. The suite took 259 s once on a cold cache (75 s before).
+- 3.1b Fixes from the reviews of 3.1 to 3.3 (D74). Review: pending.
+  - Decompression bomb: `app/pdfcheck.py` counts pages in a child Python process (`python -m app.pdfcheck`, PDF on stdin): 10 s timeout then killed, pypdf per-stream limits 10 MB, RLIMIT_AS 256 MB set by the child itself on Linux (not `preexec_fn`, unsafe in a threaded server), at most 2 at once, environment without secrets. Measured: one 12 MB stream 422 in 0.7 s; 8 x 9 MB, 28 x 9 MB and 200 x 1 MB each killed at 10.0 s with the child peaking at 77 MB. Live on uvicorn: the reviewer's 715 KB file (10 x 70 MB) 422 in 0.66 s, server peak 158 MB (was 2.5+ min and 759 MB); bl-3 still 202. A child costs about 0.55 s per upload here.
+  - Invalid output retried once per job: migration 0006 adds `extraction_jobs.invalid_outputs`, incremented in the same fenced update; invalid, timeout, invalid now fails at attempt 3; timeout, invalid still gets its retry.
+  - Eval: container numbers score found / (expected + invented) with counts, so invented and repeated numbers lower it; fake is now 27/29 (bl-2 3/5).
+  - Tests that the real `genai.Client` gets the 60 s timeout and 1 attempt (checked by removing `http_options`: the test fails), and that the client is built once.
   - Checked live (uvicorn, `INVITE_CODES` set in the shell): 403 before the invite, wrong code 400, right code 200; the three samples 202, the same file again `duplicate: true`; the list newest first without bytes; the file served inline as `document.pdf`, `private, no-store`, bytes identical; 3 MiB body 413 JSON; a 2 MiB + 1 byte file 413 "The file is larger than 2 MB."; a PNG named `.pdf` 422; two files 400; samples without login 200, traversal and `.json` 404. Server peak working set 155 MB.
 
 ## Review of 2.7, 3.1, 3.2, 3.3 (2026-12-12, four read-only reviewers, own databases and ports)
@@ -56,15 +61,16 @@ Confirmed defects:
 - CI has never run (nothing pushed). Docker image never built; `render.yaml` never applied; `start.sh` never run on Linux; Linux memory use; client address behind Render (1.6b).
 - Gemini Flash-Lite daily request limit (only shown inside AI Studio).
 - Format hook not active (optional).
+- The child's 256 MB address-space limit (pp/pdfcheck.py) only applies on Linux and was never run there; check on Render that a normal upload still works.
 
 ## In progress
 - Nothing. Next builder task: 3.4.
 
 ## Next
-A fix task for the 3.1 FAIL (decompression bomb), with the minor 3.2 and 3.3 points, then a review of it. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.4, 3.5.
+A review of 3.1b. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.4, 3.5.
 Ideas from 3.3: the Interactions error classes are imported from `google.genai._interactions` (underscore name, but the SDK's own compat layer documents it as the place for them); recheck on an SDK upgrade. Gemini's free tier may use uploaded content to improve Google's models (the 3.4 upload text says so).
 Ideas from 3.2: an upload with Redis down waits for Celery's publish (10.8 s in the drill; a bare `enqueue` measured about 4 s whether publish retries are on, 1 or off, which matches the 4 s `broker_connection_timeout` and the slow refused connect on Windows; on Linux a refused connect fails at once). If it matters on Render, lower `broker_connection_timeout` or send after the response. A job whose id was lost while the worker keeps running is only re-sent at the next worker start (D55 as written). With `EXTRACTION_PROVIDER=gemini` before 3.3, every job fails as `internal`. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
-Ideas kept for M4: pypdf's own limits allow up to 75 MB per decompressed stream (`pypdf.Configuration` could lower them for upload checks); login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
+Ideas kept for M4: login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
 
 ## Deploy steps (user only; type secrets only into the dashboards)
 1. Fix the git identity first (see below). Create an empty public GitHub repository, add it as `origin`, push `main`, check CI is green.

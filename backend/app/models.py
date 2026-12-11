@@ -163,6 +163,8 @@ class ExtractionJob(Base):
     )
     status: Mapped[str] = mapped_column(String(16), server_default="queued", index=True)
     attempts: Mapped[int] = mapped_column(server_default="0")
+    # How many attempts returned invalid output: retried once per job (D55).
+    invalid_outputs: Mapped[int] = mapped_column(server_default="0")
     error_code: Mapped[str | None] = mapped_column(String(40))
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

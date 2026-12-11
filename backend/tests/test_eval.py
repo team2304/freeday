@@ -20,15 +20,42 @@ def test_every_sample_is_run(report):
 def test_on_the_fake_everything_matches_except_the_planted_bl_2_number(report):
     for field in [*FIELDS, "iso_types"]:
         assert report["fields"][field] == (3, 3), field
-    # 2 + 4 + 1 container numbers; the one with the planted check digit is wrong.
-    assert report["fields"]["container_numbers"] == (6, 7)
+    # bl-2's planted number is both a miss (the real one is not found) and an invented one:
+    # 2/2 + 3/5 + 1/1.
+    assert report["fields"]["container_numbers"] == (6, 8)
     misses = [(s["name"], m) for s in report["samples"] for m in s["misses"]]
     assert misses == [("bl-2", "container_numbers")]
 
 
 def test_the_overall_score_counts_every_check(report):
     correct, total = report["overall"]
-    assert (correct, total) == (6 * 3 + 3 + 6, 6 * 3 + 3 + 7)
+    assert (correct, total) == (6 * 3 + 3 + 6, 6 * 3 + 3 + 8)
+
+
+def test_invented_containers_count_against_the_score():
+    truth = {"containers": [{"number": "FPSU2000010", "iso_type": "22G1"}]}
+    got = {
+        "containers": [
+            {"number": "FPSU2000010", "iso_type": "22G1"},
+            {"number": "XXXU9999999", "iso_type": "22G1"},
+        ]
+    }
+
+    assert evaluation.score(truth, got)["container_numbers"] == (1, 2)
+
+
+def test_a_container_listed_twice_counts_against_the_score():
+    truth = {"containers": [{"number": "FPSU2000010", "iso_type": "22G1"}]}
+    got = {"containers": [{"number": "FPSU2000010", "iso_type": "22G1"}] * 2}
+
+    assert evaluation.score(truth, got)["container_numbers"] == (1, 2)
+
+
+def test_a_missing_container_counts_against_the_score():
+    truth = {"containers": [{"number": "FPSU2000010"}, {"number": "FPSU2000026"}]}
+    got = {"containers": [{"number": "FPSU2000010"}]}
+
+    assert evaluation.score(truth, got)["container_numbers"] == (1, 2)
 
 
 def test_the_planted_number_shows_as_a_warning(report):
@@ -76,7 +103,7 @@ def test_the_report_prints_and_exits_zero(capsys):
     assert evaluation.main(["--provider", "fake"]) == 0
 
     out = capsys.readouterr().out
-    assert "container_numbers" in out and "6/7" in out
+    assert "container_numbers" in out and "6/8" in out
     assert "Injection changed the carrier: no" in out
 
 

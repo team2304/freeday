@@ -4,18 +4,16 @@ owner; another user's document or job is a 404."""
 import hashlib
 from datetime import datetime
 from functools import partial
-from io import BytesIO
 from pathlib import Path
 
 import anyio.from_thread
 from fastapi import APIRouter, HTTPException, Request, Response
-from pypdf import PdfReader
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from starlette.datastructures import UploadFile
 
-from app import caps, jobs, ratelimit
+from app import caps, jobs, pdfcheck, ratelimit
 from app.auth import CurrentUser, DbSession
 from app.common import Output, check_id, invalid, not_found
 from app.extraction import error_message, extraction_available
@@ -102,13 +100,15 @@ def count_pages(content: bytes) -> int:
     if not content.startswith(b"%PDF-"):
         raise invalid("file", "This is not a PDF file.")
     try:
-        reader = PdfReader(BytesIO(content))
-        encrypted = reader.is_encrypted
-        pages = 0 if encrypted else len(reader.pages)
-    except Exception:  # pypdf raises many different errors for broken files
+        # In a child process with a timeout and memory limit: a hostile PDF can be small on
+        # disk and huge when decompressed (D74).
+        pages = pdfcheck.count_pages(content)
+    except pdfcheck.UnreadablePdf:
         raise invalid("file", "Not a readable PDF.") from None
-    if encrypted:
-        raise invalid("file", "This PDF is protected with a password. Upload one without.")
+    except pdfcheck.EncryptedPdf:
+        raise invalid(
+            "file", "This PDF is protected with a password. Upload one without."
+        ) from None
     if not 1 <= pages <= MAX_PAGES:
         raise invalid("file", "A B/L must have 1 to 3 pages.")
     return pages
