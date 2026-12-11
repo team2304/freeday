@@ -1,33 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
-import { expect, test, vi } from 'vitest'
-import App from './App'
-
-const user = { id: 1, email: 'ops@example.com', is_demo: false, can_extract: false }
-const notLoggedIn = () => Response.json({ detail: 'Not logged in.' }, { status: 401 })
-
-/** Fake the API: one handler per "METHOD /path"; anything else is a healthy health check. */
-function fakeApi(handlers: Record<string, () => Response>) {
-  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    const handler = handlers[`${init?.method ?? 'GET'} ${url}`]
-    return handler ? handler() : Response.json({ status: 'ok' })
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-function renderAt(path: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
+import { expect, test } from 'vitest'
+import { fakeApi, notLoggedIn, renderAt, user } from './test/fakeApi'
 
 async function submit(button: string, email = user.email, password = 'correct-horse-battery') {
   await userEvent.type(await screen.findByLabelText('Email'), email)
@@ -45,7 +19,10 @@ test('a visitor without a session is sent from the dashboard to login', async ()
 })
 
 test('a logged-in user sees the dashboard, also when opening /login', async () => {
-  fakeApi({ 'GET /api/auth/me': () => Response.json(user) })
+  fakeApi({
+    'GET /api/auth/me': () => Response.json(user),
+    'GET /api/containers': () => Response.json([]),
+  })
   renderAt('/login')
 
   expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
@@ -77,6 +54,7 @@ test('registering sends the CSRF header and opens the dashboard', async () => {
   const fetchMock = fakeApi({
     'GET /api/auth/me': notLoggedIn,
     'POST /api/auth/register': () => Response.json(user, { status: 201 }),
+    'GET /api/containers': () => Response.json([]),
   })
   renderAt('/register')
   await submit('Create account')
@@ -107,6 +85,7 @@ test('server field errors appear next to the field', async () => {
 test('logout returns to the login page', async () => {
   fakeApi({
     'GET /api/auth/me': () => Response.json(user),
+    'GET /api/containers': () => Response.json([]),
     'POST /api/auth/logout': () => new Response(null, { status: 204 }),
   })
   renderAt('/')

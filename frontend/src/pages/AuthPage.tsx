@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useSignIn } from '../api/auth'
+import Field from '../components/Field'
 import HealthStatus from '../HealthStatus'
 
 const MODES = {
@@ -16,40 +17,6 @@ const MODES = {
     other: { to: '/login', text: 'I already have an account' },
     autoComplete: 'new-password',
   },
-}
-
-function Field(props: {
-  name: string
-  label: string
-  type: string
-  autoComplete: string
-  value: string
-  onChange: (value: string) => void
-  error?: string
-}) {
-  const { name, label, error, onChange, ...input } = props
-  return (
-    <div>
-      <label htmlFor={name} className="block font-medium">
-        {label}
-      </label>
-      <input
-        {...input}
-        id={name}
-        name={name}
-        required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${name}-error` : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded border border-gray-400 px-3 py-2"
-      />
-      {error && (
-        <p id={`${name}-error`} className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
-    </div>
-  )
 }
 
 export default function AuthPage({ mode }: { mode: keyof typeof MODES }) {
@@ -76,6 +43,7 @@ export default function AuthPage({ mode }: { mode: keyof typeof MODES }) {
         )}
         <Field
           name="email"
+          required
           label="Email"
           type="email"
           autoComplete="email"
@@ -85,6 +53,7 @@ export default function AuthPage({ mode }: { mode: keyof typeof MODES }) {
         />
         <Field
           name="password"
+          required
           label="Password"
           type="password"
           autoComplete={autoComplete}

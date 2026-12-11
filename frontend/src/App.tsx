@@ -1,7 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router'
 import RequireSession from './auth/RequireSession'
+import Layout from './components/Layout'
 import AuthPage from './pages/AuthPage'
 import DashboardPage from './pages/DashboardPage'
+import RulesPage from './pages/RulesPage'
+import { NewShipmentPage, ShipmentPage } from './pages/ShipmentFormPage'
+import ShipmentsPage from './pages/ShipmentsPage'
 
 export default function App() {
   return (
@@ -11,7 +15,13 @@ export default function App() {
         <Route path="/register" element={<AuthPage key="register" mode="register" />} />
       </Route>
       <Route element={<RequireSession loggedIn />}>
-        <Route path="/" element={<DashboardPage />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/shipments" element={<ShipmentsPage />} />
+          <Route path="/shipments/new" element={<NewShipmentPage />} />
+          <Route path="/shipments/:id" element={<ShipmentPage />} />
+          <Route path="/rules" element={<RulesPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

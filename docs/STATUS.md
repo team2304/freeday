@@ -10,6 +10,7 @@ Updated: 2026-12-11 (tech-lead review of M1)
 - 2.2 Shipments and containers API, migration 0002 (ports seed).
 - 2.3 Free-time rules API, migration 0003, `pick_rule`.
 - 2.4 Dashboard API `GET /api/containers`.
+- 2.5 UI: dashboard, shipments, rules, 401 handling. Walked through in headless Chrome at 375 px.
 - 1.6 local parts: `Dockerfile`, `.dockerignore`, `backend/start.sh`, `render.yaml`, `app/worker.py`, static file serving.
 
 ## M1 review: FAIL (fix with task 1.7)

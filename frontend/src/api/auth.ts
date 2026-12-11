@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from './client'
+import { ME_KEY } from './queryClient'
 
 export type User = { id: number; email: string; is_demo: boolean; can_extract: boolean }
 export type Credentials = { email: string; password: string }
 
-const ME = ['me']
+const ME = ME_KEY
 
 /** The logged-in user, or null. Server state: the cache is the only copy in the browser. */
 export function useMe() {
