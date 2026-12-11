@@ -5,12 +5,13 @@ Updated: 2026-12-11
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
 - 1.1 Repo and scaffold: FastAPI health, React health page, checks green, proxy verified (200).
+- 1.2 `finish-task` skill, format hook script (demonstrated by piping hook JSON), CI workflow.
 
 ## In progress
 - Nothing.
 
 ## Next
-- Task 1.2.
+- Task 1.3.
 
 ## Waiting on the user
 - Confirm or correct assumptions A1 (time) and A2 (experience) in DECISIONS.

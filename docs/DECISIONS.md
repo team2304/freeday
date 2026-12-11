@@ -62,3 +62,4 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D19 | Run Python tools as `python -m <tool>` (pytest, uvicorn, alembic, celery); `ruff` works directly | Smart App Control on this machine blocks uv's unsigned `.exe` launchers (os error 4551). Changing that setting is a machine-wide choice we do not make |
 | D20 | ESLint plus Prettier, not the template's oxlint; TypeScript pinned to 6.0 | PLAN asks for ESLint; typescript-eslint does not support TypeScript 7 yet |
 | D21 | `httpx2` for FastAPI's TestClient | Starlette deprecates `httpx` for the test client |
+| D22 | Formatting on save is optional and local; CI enforces lint and formatting | Editor setup differs per developer; CI is the one shared gate |
