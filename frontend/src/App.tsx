@@ -1,22 +1,19 @@
-import { useEffect, useState } from 'react'
-
-type Health = 'loading' | 'ok' | 'error'
+import { Navigate, Route, Routes } from 'react-router'
+import RequireSession from './auth/RequireSession'
+import AuthPage from './pages/AuthPage'
+import DashboardPage from './pages/DashboardPage'
 
 export default function App() {
-  const [health, setHealth] = useState<Health>('loading')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => setHealth(response.ok ? 'ok' : 'error'))
-      .catch(() => setHealth('error'))
-  }, [])
-
   return (
-    <main className="mx-auto max-w-md p-8">
-      <h1 className="text-2xl font-semibold">FreeDay</h1>
-      {health === 'loading' && <p role="status">Checking the API…</p>}
-      {health === 'ok' && <p>API: ok</p>}
-      {health === 'error' && <p role="alert">API is not reachable.</p>}
-    </main>
+    <Routes>
+      <Route element={<RequireSession loggedIn={false} />}>
+        <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+        <Route path="/register" element={<AuthPage key="register" mode="register" />} />
+      </Route>
+      <Route element={<RequireSession loggedIn />}>
+        <Route path="/" element={<DashboardPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }

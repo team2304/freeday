@@ -9,12 +9,13 @@ Updated: 2026-12-11
 - 1.3 PostgreSQL, Alembic, `users` migration, test fixtures; upgrade, downgrade base, upgrade run against portable PostgreSQL 17.12.
   - UNVERIFIED: `docker-compose.yml` has never run (no Docker).
 - 1.4 Auth API (register, login, logout, me), argon2, cookie, CSRF header, rate limits; tests first.
+- 1.5 Register and login pages, protected dashboard placeholder, logout. Driven in headless Edge against the real API: register, reload stays logged in, logout, wrong password, login.
 
 ## In progress
 - Nothing.
 
 ## Next
-- Task 1.5.
+- Task 1.6 (local parts, then deploy).
 
 ## Waiting on the user
 - Confirm or correct assumptions A1 (time) and A2 (experience) in DECISIONS.

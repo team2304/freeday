@@ -72,3 +72,4 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D29 | CSRF: every POST, PUT, PATCH, DELETE needs header `X-FreeDay-CSRF`, enforced by middleware; no CORS | New routes are protected without anyone remembering to |
 | D30 | Passwords 10 to 128 characters; email stored lowercase; duplicate registration answers 409 | Without email verification, hiding that an account exists is not practical; the rate limit slows probing |
 | D31 | Rate limits in memory: login 10/min per email and 20/min per address, register 5/hour per address | One process. Revisit in M4: behind a proxy the address may be spoofable, and the per-email limit lets someone lock a user out for a minute |
+| D32 | The health indicator from 1.1 moved to the login and register pages | It shows whether the sleeping free service has woken up |
