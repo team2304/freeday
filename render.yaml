@@ -14,6 +14,8 @@ services:
         generateValue: true
       - key: ENVIRONMENT
         value: production
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP # set by Render's edge; rate limits use it
       - key: REDIS_URL
         fromService:
           type: keyvalue

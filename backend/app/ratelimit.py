@@ -8,6 +8,8 @@ from limits import parse
 from limits.storage import MemoryStorage
 from limits.strategies import MovingWindowRateLimiter
 
+from app.config import get_settings
+
 _storage = MemoryStorage()
 _limiter = MovingWindowRateLimiter(_storage)
 
@@ -25,6 +27,10 @@ def check(limit: str, *key: str) -> None:
 
 
 def client_address(request: Request) -> str:
+    """The key for per-visitor limits. Never X-Forwarded-For: the client chooses it."""
+    header = get_settings().client_ip_header
+    if header:
+        return request.headers.get(header) or "unknown"
     return request.client.host if request.client else "unknown"
 
 

@@ -89,3 +89,8 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D42 | Manual entry rejects a bad ISO 6346 number; carrier, port, equipment and numbers are stored upper-case; port, equipment-only rules are not allowed | Exact matching for rule choice; LLM output still only warns (M3) |
 | D43 | Demo accounts older than 7 days are deleted when a new demo is created | No scheduler (D13); the session has expired by then |
 | D44 | Builders are subagents run by an orchestrator using `docs/PROMPTS.md`; review is a fresh read-only subagent prompted from the same file, replacing the `reviewer` agent file in D18 | The user wants no involvement; no configuration change needed |
+
+## Build decisions, task 1.7 and M2 (made without user review)
+| # | Decision | Reason |
+|---|---|---|
+| D45 | Page paths over 1024 characters, or with a part over 255, are 404 before the file lookup. Security headers wrap the whole middleware stack | The lookup raised 500 on Windows; 413 and 500 responses must carry the headers too |

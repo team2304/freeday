@@ -5,9 +5,9 @@ set -euo pipefail
 
 python -m alembic upgrade head
 
-# Behind the host's proxy the client address arrives in X-Forwarded-For.
+# No proxy headers: the client can forge them. CLIENT_IP_HEADER names the one to trust (D37).
 python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" \
-  --proxy-headers --forwarded-allow-ips='*' &
+  --no-proxy-headers &
 # The "without" flags cut idle traffic to Redis; one worker has no peers to talk to.
 python -m celery -A app.worker worker --pool=solo --loglevel=info \
   --without-gossip --without-mingle --without-heartbeat &

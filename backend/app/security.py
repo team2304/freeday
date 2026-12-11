@@ -1,5 +1,6 @@
 """Password hashing and login tokens."""
 
+import threading
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -12,17 +13,21 @@ TOKEN_LIFETIME = timedelta(days=7)
 ALGORITHM = "HS256"
 
 _hasher = PasswordHasher()  # Argon2id with the library's recommended parameters
+# Each hash takes 64 MiB. A burst of logins must wait its turn, not exhaust a 512 MB host (D38).
+_slots = threading.BoundedSemaphore(2)
 # Verified when the email is unknown, so both failures take about as long.
 _DUMMY_HASH = _hasher.hash("no account has this password")
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _slots:
+        return _hasher.hash(password)
 
 
 def verify_password(password: str, password_hash: str | None) -> bool:
     try:
-        _hasher.verify(password_hash or _DUMMY_HASH, password)
+        with _slots:
+            _hasher.verify(password_hash or _DUMMY_HASH, password)
     except (VerificationError, InvalidHashError):
         return False
     return password_hash is not None

@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     redis_url: str = "redis://127.0.0.1:6379/0"
     # The built React app. Set in the Docker image; unset in development, where Vite serves it.
     static_dir: str | None = None
+    # Header in which the host's proxy puts the visitor's address, for rate limits (D37).
+    # Only set it behind a proxy that overwrites it; unset, the connection address is used.
+    client_ip_header: str | None = None
     # Signs the login token. Required outside local development.
     jwt_secret: SecretStr | None = None
 

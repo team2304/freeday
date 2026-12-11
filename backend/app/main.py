@@ -1,10 +1,17 @@
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 
 from app import auth
 from app.config import get_settings
 from app.csrf import require_csrf_header
+from app.hardening import (
+    MAX_BODY_BYTES,
+    HardenedFastAPI,
+    reject_long_page_paths,
+    validation_error,
+)
 
 api = APIRouter(prefix="/api")
 
@@ -25,11 +32,13 @@ def unknown_api_path(path: str) -> None:
 
 
 def create_app(static_dir: str | Path | None) -> FastAPI:
-    app = FastAPI(title="FreeDay")
+    app = HardenedFastAPI(title="FreeDay", max_body_size=MAX_BODY_BYTES)
+    app.exception_handler(RequestValidationError)(validation_error)
     app.middleware("http")(require_csrf_header)
     app.include_router(api)
     if static_dir:
         # Routes above are matched first; page addresses fall back to index.html.
+        app.middleware("http")(reject_long_page_paths)
         app.frontend("/", directory=static_dir)
     return app
 
