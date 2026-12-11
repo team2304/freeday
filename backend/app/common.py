@@ -1,8 +1,9 @@
 """Small pieces every resource API uses."""
 
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import IntegrityError
@@ -43,3 +44,6 @@ def save(db: Session, duplicate_message: str) -> None:
 def get_now() -> datetime:
     """The clock as a dependency, so tests can fix it."""
     return datetime.now(UTC)
+
+
+Now = Annotated[datetime, Depends(get_now)]

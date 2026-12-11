@@ -8,6 +8,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app import caps
 from app.auth import CurrentUser, DbSession
 from app.common import Input, Output, check_id, invalid, not_found, save
 from app.demurrage import CountFrom, Tier, validate_tiers
@@ -108,6 +109,7 @@ def list_rules(user: CurrentUser, db: DbSession):
 @router.post("", status_code=201, response_model=RuleOut)
 def create_rule(body: RuleCreate, user: CurrentUser, db: DbSession):
     check_scope(body.carrier, body.port_code, body.equipment_type)
+    caps.check_rules(db, user)
     rule = FreeTimeRule(owner_id=user.id, **body.model_dump(exclude={"tiers"}))
     rule.tiers = build_tiers(body.tiers)
     db.add(rule)

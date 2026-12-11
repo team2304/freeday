@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import pytest
 from sqlalchemy import func, select
 
+from app import caps
 from app.demurrage import pick_rule
 from app.models import FreeTimeRule, RateTier
 
@@ -171,6 +172,22 @@ def test_i_see_only_my_rules(alice, bob):
     create(alice)
 
     assert bob.get("/api/rules").json() == []
+
+
+def test_one_rule_over_the_cap_is_409(alice, bob, db_session, monkeypatch):
+    monkeypatch.setattr(caps, "MAX_RULES", 2)
+    create(alice)
+    create(alice, carrier="A")
+
+    response = alice.post("/api/rules", json={**RULE, "carrier": "B"})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Limit reached: an account can have at most 2 rules."}
+    assert count(db_session, FreeTimeRule) == 2
+    create(bob)
+    # Editing an existing rule is not adding one.
+    first = alice.get("/api/rules").json()[0]
+    assert alice.patch(f"/api/rules/{first['id']}", json={"free_days": 3}).status_code == 200
 
 
 @pytest.mark.parametrize("method, body", [("PATCH", {"free_days": 1}), ("DELETE", None)])

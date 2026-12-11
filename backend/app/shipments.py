@@ -1,13 +1,15 @@
 """Ports, shipments and containers. Every query is filtered by the owner."""
 
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app import caps
 from app.auth import CurrentUser, DbSession
-from app.common import Input, Output, check_id, invalid, not_found, save
+from app.common import Input, Now, Output, check_id, invalid, not_found, save
+from app.demurrage import today_in
 from app.fields import (
     BlNumber,
     Carrier,
@@ -110,10 +112,17 @@ def get_container(db: Session, user: User, container_id: int) -> Container:
     return container
 
 
-def check_dates(discharge_date: date | None, gate_out_date: date | None) -> None:
+# The first place on Earth where a new day starts (UTC+14). A gate-out later than today there
+# has not happened anywhere yet (D49). Discharge dates may be in the future: a planned arrival.
+EARLIEST_ZONE = "Pacific/Kiritimati"
+
+
+def check_dates(discharge_date: date | None, gate_out_date: date | None, now: datetime) -> None:
     if gate_out_date is None:
         return
-    if discharge_date is None:
+    if gate_out_date > today_in(EARLIEST_ZONE, now):
+        problem = "Gate-out cannot be in the future."
+    elif discharge_date is None:
         problem = "A gate-out date needs a discharge date"
     elif gate_out_date < discharge_date:
         problem = "Gate-out cannot be before discharge"
@@ -139,6 +148,7 @@ def list_shipments(user: CurrentUser, db: DbSession):
 
 @router.post("/shipments", status_code=201, response_model=ShipmentOut)
 def create_shipment(body: ShipmentCreate, user: CurrentUser, db: DbSession):
+    caps.check_shipments(db, user)
     shipment = Shipment(owner_id=user.id, **body.model_dump())
     db.add(shipment)
     save(db, DUPLICATE_SHIPMENT)
@@ -166,9 +176,12 @@ def delete_shipment(shipment_id: int, user: CurrentUser, db: DbSession) -> None:
 
 
 @router.post("/shipments/{shipment_id}/containers", status_code=201, response_model=ContainerOut)
-def create_container(shipment_id: int, body: ContainerCreate, user: CurrentUser, db: DbSession):
+def create_container(
+    shipment_id: int, body: ContainerCreate, user: CurrentUser, db: DbSession, now: Now
+):
     shipment = get_shipment(db, user, shipment_id)
-    check_dates(body.discharge_date, body.gate_out_date)
+    check_dates(body.discharge_date, body.gate_out_date, now)
+    caps.check_containers(db, user)
     container = Container(shipment_id=shipment.id, **body.model_dump())
     db.add(container)
     save(db, DUPLICATE_CONTAINER)
@@ -176,13 +189,16 @@ def create_container(shipment_id: int, body: ContainerCreate, user: CurrentUser,
 
 
 @router.patch("/containers/{container_id}", response_model=ContainerOut)
-def update_container(container_id: int, body: ContainerUpdate, user: CurrentUser, db: DbSession):
+def update_container(
+    container_id: int, body: ContainerUpdate, user: CurrentUser, db: DbSession, now: Now
+):
     container = get_container(db, user, container_id)
     changes = body.model_dump(exclude_unset=True)
     # Check the result of the change, not just what was sent, before touching the object.
     check_dates(
         changes.get("discharge_date", container.discharge_date),
         changes.get("gate_out_date", container.gate_out_date),
+        now,
     )
     for name, value in changes.items():
         setattr(container, name, value)

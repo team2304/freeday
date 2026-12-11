@@ -10,8 +10,11 @@ export const ME_KEY = ['me']
 export function createQueryClient({ retry }: { retry?: false } = {}): QueryClient {
   function onError(error: Error) {
     if (error instanceof ApiError && error.status === 401) {
-      client.clear()
+      // Order matters. The mounted route guard watches the existing "me" query, so set it to null
+      // in place. Clearing the whole cache first would leave the guard on a removed query that
+      // never hears about the null user: the page then stays on "Loading…" (M2 review).
       client.setQueryData(ME_KEY, null)
+      client.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] })
     }
   }
   const client: QueryClient = new QueryClient({

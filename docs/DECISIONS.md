@@ -117,3 +117,12 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D61 | Daily caps counted in the database over the last 24 hours: 10 jobs per user, 50 in total; 20 uploads per hour per user in memory; stored PDFs limited to 300 MB in total (503 when full) | Far below the reported Flash-Lite limit (about 500 a day, unverified) and inside Neon's 1 GB |
 | D62 | Demo accounts get one sample document with a job in `needs_review` and a stored result (model `stored-sample`), labelled as stored; demo upload is refused | Reviewers see the whole flow without a live LLM call (D15) |
 | D63 | Builder order for M3: 2.7, 3.1, 3.2, 3.3 (provider built and tested offline), 3.4, 3.5; 3.3b (live Gemini check) waits for the key | No Gemini key yet. Everything except the live check runs on the fake provider |
+
+## Build decisions, task 2.7 (made without user review)
+| # | Decision | Reason |
+|---|---|---|
+| D64 | A non-JSON answer with 502, 503 or 504 still says "Cannot reach the server."; any other non-JSON error says "The server answered with an error (<status>)." | A proxy sends those three itself while the app is down or waking up; the existing test for an unreachable server uses a plain-text 502 and keeps its meaning |
+| D65 | Plain-text 413s are rewritten to JSON `{"detail": "Content Too Large"}` by an ASGI wrapper just inside the security headers | Starlette's body limit replaces whatever response the app started with a plain-text 413 when Content-Length is over the limit. The limit is per route (uploads allow more, D53), so it cannot be checked once at the edge |
+| D66 | The demo total check runs after the password hash (D52: hash before any database work). A refused demo request therefore still costs one hash, bounded by 10/hour per address and the two argon2 slots. Retry-After is the time until the oldest counted demo account is 24 hours old | Holding a pooled connection while waiting for an argon2 slot is the problem D52 avoids |
+| D67 | On a 401 the user is set to null in place first, then every other query is removed. The page being left may send its request once more while it unmounts (two calls seen in tests, no loop) | Removing the "me" query first left the route guard watching a removed query: the M2 "Loading…" bug |
+| D68 | Of the gate-out checks, "in the future" is reported first | It is about the date itself; the other two compare it with the discharge date |

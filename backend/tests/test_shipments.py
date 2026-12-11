@@ -1,10 +1,14 @@
 """Ports, shipments and containers: CRUD, validation and owner isolation."""
 
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
+from app import caps
+from app.common import get_now
+from app.main import app
 from app.models import Container, Port, Shipment
 
 NUMBER = "CSQU3054383"
@@ -242,6 +246,158 @@ def test_updates_are_checked_against_the_stored_values(alice, change):
 
     assert response.status_code == 422
     assert alice.get(f"/api/shipments/{shipment['id']}").json()["containers"] == [container]
+
+
+@pytest.mark.parametrize("typed", ["csqu 305438-3", "CSQU 305438 3", "CSQU-305438-3"])
+def test_a_container_number_typed_as_printed_is_stored_compact(alice, typed):
+    shipment = new_shipment(alice)
+
+    created = new_container(alice, shipment["id"], number=typed)
+    assert created["number"] == NUMBER
+
+    other = new_container(alice, shipment["id"], number=OTHER_NUMBER)
+    patched = alice.patch(f"/api/containers/{other['id']}", json={"number": "mscu 663987-0"})
+    assert patched.status_code == 200
+    assert patched.json()["number"] == OTHER_NUMBER
+
+
+@pytest.mark.parametrize("typed", ["CSQU 305438 4", "CSQU 305438 3 1", "CSQU.3054383"])
+def test_a_spaced_number_still_gets_every_check(alice, typed):
+    shipment = new_shipment(alice)
+
+    response = alice.post(f"/api/shipments/{shipment['id']}/containers", json={"number": typed})
+
+    assert "number" in error_fields(response)
+
+
+def test_the_same_number_typed_two_ways_is_a_duplicate(alice):
+    shipment = new_shipment(alice)
+    new_container(alice, shipment["id"], number="CSQU 305438-3")
+
+    url = f"/api/shipments/{shipment['id']}/containers"
+    assert alice.post(url, json={"number": NUMBER}).status_code == 409
+
+
+# --- Gate-out cannot be in the future (D49) ---
+
+# 12:00 UTC on 10 May is already 02:00 on 11 May in Kiritimati (UTC+14), the first place a
+# day starts: 11 May is the latest gate-out anyone can have had.
+NOON_UTC = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def fixed_now():
+    app.dependency_overrides[get_now] = lambda: NOON_UTC
+    yield NOON_UTC
+    app.dependency_overrides.pop(get_now, None)
+
+
+def test_a_gate_out_today_in_kiritimati_is_accepted(alice, fixed_now):
+    shipment = new_shipment(alice)
+
+    created = new_container(
+        alice, shipment["id"], discharge_date="2026-05-01", gate_out_date="2026-05-11"
+    )
+
+    assert created["gate_out_date"] == "2026-05-11"
+
+
+def test_a_gate_out_after_today_in_kiritimati_is_rejected(alice, db_session, fixed_now):
+    shipment = new_shipment(alice)
+
+    response = alice.post(
+        f"/api/shipments/{shipment['id']}/containers",
+        json={"number": NUMBER, "discharge_date": "2026-05-01", "gate_out_date": "2026-05-12"},
+    )
+
+    assert error_fields(response) == {"gate_out_date"}
+    assert response.json()["detail"][0]["msg"] == "Gate-out cannot be in the future."
+    assert count(db_session, Container) == 0
+
+
+def test_a_future_discharge_date_is_still_fine(alice, fixed_now):
+    shipment = new_shipment(alice)
+
+    created = new_container(alice, shipment["id"], discharge_date="2026-06-30")
+
+    assert created["discharge_date"] == "2026-06-30"
+
+
+def test_a_patch_cannot_set_a_future_gate_out(alice, fixed_now):
+    shipment = new_shipment(alice)
+    container = new_container(alice, shipment["id"], discharge_date="2026-05-01")
+    url = f"/api/containers/{container['id']}"
+
+    too_late = alice.patch(url, json={"gate_out_date": "2026-05-12"})
+    assert error_fields(too_late) == {"gate_out_date"}
+    assert too_late.json()["detail"][0]["msg"] == "Gate-out cannot be in the future."
+    assert alice.get(f"/api/shipments/{shipment['id']}").json()["containers"] == [container]
+
+    assert alice.patch(url, json={"gate_out_date": "2026-05-11"}).status_code == 200
+
+
+def test_a_patch_is_checked_after_merging_with_the_stored_gate_out(alice, db_session, fixed_now):
+    shipment = new_shipment(alice)
+    container = new_container(alice, shipment["id"], discharge_date="2026-05-01")
+    # A stored future gate-out (written before this rule existed) is caught by the next change.
+    db_session.execute(
+        update(Container)
+        .where(Container.id == container["id"])
+        .values(gate_out_date=date(2026, 5, 20))
+    )
+    db_session.commit()
+
+    response = alice.patch(f"/api/containers/{container['id']}", json={"free_days_override": 3})
+
+    assert error_fields(response) == {"gate_out_date"}
+
+
+# --- Per-account caps (D51) ---
+
+
+def test_the_caps_match_the_decision():
+    assert (caps.MAX_SHIPMENTS, caps.MAX_CONTAINERS, caps.MAX_RULES) == (200, 1000, 50)
+
+
+def test_one_shipment_over_the_cap_is_409(alice, bob, db_session, monkeypatch):
+    monkeypatch.setattr(caps, "MAX_SHIPMENTS", 2)
+    new_shipment(alice, bl_number="ONE")
+    new_shipment(alice, bl_number="TWO")
+
+    response = alice.post("/api/shipments", json={**SHIPMENT, "bl_number": "THREE"})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Limit reached: an account can have at most 2 shipments."}
+    assert count(db_session, Shipment) == 2
+    new_shipment(bob)  # another account has its own allowance
+
+
+def test_the_container_cap_counts_across_all_shipments(alice, bob, db_session, monkeypatch):
+    monkeypatch.setattr(caps, "MAX_CONTAINERS", 3)
+    first = new_shipment(alice, bl_number="ONE")
+    second = new_shipment(alice, bl_number="TWO")
+    new_container(alice, first["id"], number=NUMBER)
+    new_container(alice, first["id"], number=OTHER_NUMBER)
+    new_container(alice, second["id"], number=NUMBER)
+
+    response = alice.post(
+        f"/api/shipments/{second['id']}/containers", json={"number": OTHER_NUMBER}
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Limit reached: an account can have at most 3 containers."}
+    assert count(db_session, Container) == 3
+    new_container(bob, new_shipment(bob)["id"])
+
+
+def test_removing_one_makes_room_again(alice, monkeypatch):
+    monkeypatch.setattr(caps, "MAX_SHIPMENTS", 1)
+    first = new_shipment(alice, bl_number="ONE")
+    assert alice.post("/api/shipments", json=SHIPMENT).status_code == 409
+
+    alice.delete(f"/api/shipments/{first['id']}")
+
+    new_shipment(alice)
 
 
 def test_duplicates_are_409(alice):

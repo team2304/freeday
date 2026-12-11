@@ -1,6 +1,9 @@
 export class ApiError extends Error {
   status: number
-  /** Validation messages by field name, from a 422 response. */
+  /**
+   * Validation messages from a 422 response, by field name ("daily_rate") and by full path
+   * inside the body ("tiers.1.daily_rate"), so a form can mark the right row of a list.
+   */
   fields: Record<string, string>
 
   constructor(status: number, message: string, fields: Record<string, string> = {}) {
@@ -13,14 +16,27 @@ export class ApiError extends Error {
 type Detail = string | { loc: (string | number)[]; msg: string }[]
 
 const UNREACHABLE = 'Cannot reach the server.'
+// A proxy answers these itself when the app behind it is down or still waking up (D64).
+const GATEWAY = new Set([502, 503, 504])
+
+function fieldErrors(detail: { loc: (string | number)[]; msg: string }[]) {
+  const fields: Record<string, string> = {}
+  for (const { loc, msg } of detail) {
+    const path = (loc[0] === 'body' ? loc.slice(1) : loc).join('.')
+    fields[String(loc.at(-1))] = msg
+    fields[path] = msg
+  }
+  return fields
+}
 
 function toApiError(status: number, detail: Detail | undefined): ApiError {
   if (typeof detail === 'string') return new ApiError(status, detail)
   if (Array.isArray(detail)) {
-    const fields = Object.fromEntries(detail.map((e) => [String(e.loc.at(-1)), e.msg]))
-    return new ApiError(status, 'Please check the highlighted fields.', fields)
+    return new ApiError(status, 'Please check the highlighted fields.', fieldErrors(detail))
   }
-  return new ApiError(status, UNREACHABLE)
+  // The server answered, but not with our JSON (a plain-text error page, for example).
+  if (GATEWAY.has(status)) return new ApiError(status, UNREACHABLE)
+  return new ApiError(status, `The server answered with an error (${status}).`)
 }
 
 /** Call the API. The session cookie is sent by the browser because it is the same origin. */

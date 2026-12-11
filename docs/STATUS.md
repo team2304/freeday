@@ -1,11 +1,15 @@
 # STATUS
 
-Updated: 2026-12-11 (tech-lead review of 1.7 and M2; M3 prompts written)
+Updated: 2026-12-11 (task 2.7 built)
 
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
 - M1: 1.1 to 1.5; 1.6 local parts (`Dockerfile`, `start.sh`, `render.yaml`, Celery app, static serving); 1.7 security fixes.
-- M2 built: 2.1 engine, 2.2 shipments and containers, 2.3 rules, 2.4 dashboard API, 2.5 UI, 2.6 demo mode. Fixes for the review below are task 2.7.
+- M2 built: 2.1 engine, 2.2 shipments and containers, 2.3 rules, 2.4 dashboard API, 2.5 UI, 2.6 demo mode.
+- 2.7 Fixes from the M2 review, all six items, each with tests (D64 to D68). Review: pending (independent review not run yet; the builder's own read-only self-review found nothing to fix).
+  - 401 mid-session: `queryClient.ts` sets the user to null before removing the other queries. Browser repro in headless Chrome (built app, uvicorn `--no-proxy-headers`, at 1280 and 375 px): Try demo, logout behind the app's back, click Rules: login page after about 130 ms, no old email, no "Loading…", still there 2 s later; Try demo again and Log out work. The same script against a build of the old `queryClient.ts` stayed on /rules with the old email.
+  - Gate-out later than today in `Pacific/Kiritimati` is 422 on create and on PATCH after merging (D49). Container numbers drop spaces and hyphens (`app.fields.normalize_container_number`, D50). Caps in `app/caps.py`: 200 shipments, 1000 containers, 50 rules, 409 (D51). Demo daily total counted in `users` over 24 hours, 429 with Retry-After; hash first (D52, D66). Every 413 is JSON (D65). Non-JSON errors show the status (D64). Tier errors name the tier and mark the input.
+  - Checked live: `csqu 305438-3` stored as CSQU3054383; gate-out of Kiritimati's tomorrow 422, its today 201; 70 KB POST to an API route and to a page address both 413 JSON with headers; a bad Tier 2 rate shows "Tier 2: Input should be a valid decimal" with that input marked.
 
 ## Review of 1.7: PASS
 Re-probed by the tech-lead against a running server (uvicorn with `--no-proxy-headers`, as in `start.sh`):
@@ -15,7 +19,7 @@ Re-probed by the tech-lead against a running server (uvicorn with `--no-proxy-he
 - 70 KB body 413; chunked 1.6 MB 413; GET with a 200 KB body 413. The 413 for a body with a length is plain text (fix in 2.7).
 - Paths of 301, 1206, 5005 and 20001 characters: 404 JSON. SPA fallback works for browser requests. Security headers on 200, 404, 413, 422.
 
-## Review of M2: FAIL (fix with task 2.7)
+## Review of M2: FAIL (fixed by task 2.7, review of 2.7 pending)
 Checks re-run, all green: ruff check and format, 286 backend tests, alembic upgrade, check, downgrade base and upgrade, lint, 24 frontend tests, build.
 Held up: owner isolation on every route (other user's id and a missing id both 404; my rules never apply to another user's containers); ids of 2^31, 2^63, 2^70, 0 and -1 are 404; input validation (rates, tiers, scope, dates, NUL, override, unknown fields); the engine matched 20 hand-worked cases (both `count_from`, free days 0, tier edges at 5 and 6 days, a 30-day overstay, gate-out on and after the last free day, month, year and 29 February) and the API matched 6 more at USLAX and an unknown port; the constant query count; demo: all six statuses, 10/hour per address, 100 in total, cleanup removes only demo users older than 7 days with their data, no password login.
 Confirmed defects:
@@ -32,10 +36,10 @@ Confirmed defects:
 - Format hook not active (optional).
 
 ## In progress
-- Nothing. Next builder task: 2.7.
+- Nothing. Next builder task: 3.1.
 
 ## Next
-Run in order with the Common block and a Review subagent after each (PROMPTS.md): 2.7, 3.1, 3.2, 3.3, 3.4, 3.5. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
+Independent review of 2.7. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.1, 3.2, 3.3, 3.4, 3.5. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
 Ideas kept for M4: login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
 
 ## Deploy steps (user only; type secrets only into the dashboards)
@@ -53,7 +57,7 @@ Ideas kept for M4: login holds a database connection while waiting for an argon2
 ## Environment
 - Python 3.12.10, uv 0.13, Node 26, gh logged in. No Docker, WSL or psql on PATH; portable PostgreSQL 17 in `.localpg/` (`scripts/pg.ps1`).
 - Smart App Control is on: use `python -m <tool>` (D19, D24).
-- The local `freeday` database was reset (downgrade base, upgrade) during this review; it holds only test accounts.
+- The local `freeday` database was reset (downgrade base, upgrade) during the M2 review; it holds only test accounts, including 103 demo accounts from that review, so Try demo there answers 429 until they are 24 hours old (D52 working as designed). Browser checks for 2.7 used a separate throwaway database.
 
 ## Blockers
 - None for 2.7 to 3.5.

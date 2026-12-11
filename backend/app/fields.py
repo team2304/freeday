@@ -23,6 +23,20 @@ def _code(value: object) -> object:
     return value.upper() if isinstance(value, str) else value
 
 
+def normalize_container_number(value: str) -> str:
+    """As printed on a box or a B/L ("CSQU 305438-3") to the stored form ("CSQU3054383") (D50).
+
+    Only spaces and hyphens are dropped; anything else stays, so the checks still reject it.
+    Used for typed numbers and, from M3, for extracted ones.
+    """
+    return "".join(value.split()).replace("-", "").upper()
+
+
+def _container_number(value: object) -> object:
+    value = _clean(value)
+    return normalize_container_number(value) if isinstance(value, str) else value
+
+
 def _check_container_number(value: str) -> str:
     if not is_container_number(value):
         raise ValueError("Not a valid ISO 6346 container number: check the letters and digits")
@@ -42,7 +56,12 @@ Carrier = code(80)
 BlNumber = code(35)
 PortCode = code(5, r"^[A-Z0-9]{5}$")
 EquipmentType = code(4, r"^[A-Z0-9]{4}$")
-ContainerNumber = Annotated[code(11), AfterValidator(_check_container_number)]
+ContainerNumber = Annotated[
+    str,
+    Field(min_length=1, max_length=11),
+    BeforeValidator(_container_number),
+    AfterValidator(_check_container_number),
+]
 Incoterm = code(3, r"^[A-Z]{3}$")
 Currency = code(3, r"^[A-Z]{3}$")
 # A sane range also keeps date arithmetic from overflowing.

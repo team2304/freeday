@@ -90,7 +90,18 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
     })
   }
 
-  const tierError = fields.tiers ?? fields.daily_rate ?? fields.from_day ?? fields.to_day
+  // A problem with one tier arrives as "tiers.<index>.<field>"; name the tier as people count.
+  const tierError = (index: number, name: keyof TierDraft) => {
+    const message = fields[`tiers.${index}.${name}`]
+    return message && `Tier ${index + 1}: ${message}`
+  }
+  const tierErrors = [
+    fields.tiers,
+    ...draft.tiers.map((_, index) => {
+      const message = fields[`tiers.${index}`]
+      return message && `Tier ${index + 1}: ${message}`
+    }),
+  ].filter(Boolean)
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
       <FormError error={save.error} />
@@ -157,6 +168,7 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
               inputMode="numeric"
               value={tier.from_day}
               onChange={(v) => setTier(index, 'from_day', v)}
+              error={tierError(index, 'from_day')}
             />
             <Field
               name={`${prefix}tier${index}-to`}
@@ -165,6 +177,7 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
               value={tier.to_day}
               onChange={(v) => setTier(index, 'to_day', v)}
               hint="Empty: no end"
+              error={tierError(index, 'to_day')}
             />
             <Field
               name={`${prefix}tier${index}-rate`}
@@ -172,12 +185,13 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
               inputMode="decimal"
               value={tier.daily_rate}
               onChange={(v) => setTier(index, 'daily_rate', v)}
+              error={tierError(index, 'daily_rate')}
             />
           </div>
         ))}
-        {tierError && (
+        {tierErrors.length > 0 && (
           <p role="alert" className="text-sm text-red-700">
-            {tierError}
+            {tierErrors.join(' ')}
           </p>
         )}
         <div className="flex gap-4">

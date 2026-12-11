@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 
-from app import auth
+from app import auth, caps, demo, ratelimit
 from app.config import get_settings
 from app.dashboard import get_now
 from app.iso6346 import is_container_number
@@ -83,6 +83,14 @@ def test_the_sample_data_is_fictional_and_labelled(client, db_session):
     carriers = {s.carrier for s in db_session.scalars(select(Shipment))}
     assert 3 <= len(carriers) <= 4
     assert all(name.split()[0] in {"SAMPLE", "FICTIONAL", "DEMO"} for name in carriers)
+
+
+def test_the_sample_data_stays_under_the_account_caps():
+    containers = sum(len(shipment[-1]) for shipment in demo.SHIPMENTS)
+
+    assert len(demo.SHIPMENTS) < caps.MAX_SHIPMENTS
+    assert containers < caps.MAX_CONTAINERS
+    assert len(demo.RULES) < caps.MAX_RULES
 
 
 def test_two_demo_users_are_isolated(client):
@@ -168,3 +176,79 @@ def test_demo_creation_has_a_daily_total(client, monkeypatch):
     ]
 
     assert statuses == [201] * 100 + [429]
+
+
+def test_the_daily_total_survives_a_restart(client, monkeypatch):
+    # The free host restarts after every sleep, which emptied the old in-memory counter (D52).
+    monkeypatch.setattr(get_settings(), "client_ip_header", "X-Test-Ip")
+    monkeypatch.setattr(auth, "hash_password", lambda password: "unusable")
+    monkeypatch.setattr(auth, "seed_demo", lambda *args: None)
+    for n in range(100):
+        assert start_demo(client, **{"X-Test-Ip": f"10.1.{n // 200}.{n % 200}"}).status_code == 201
+
+    ratelimit.reset()
+    response = start_demo(client, **{"X-Test-Ip": "10.2.0.1"})
+
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 0
+
+
+NOW = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
+
+
+def add_users(db_session, number, created_at, is_demo=True):
+    for n in range(number):
+        db_session.add(
+            User(
+                email=f"made-{is_demo}-{created_at:%H%M%S}-{n}@demo.invalid",
+                password_hash="unusable",
+                is_demo=is_demo,
+                created_at=created_at,
+            )
+        )
+    db_session.commit()
+
+
+def test_the_total_counts_demo_accounts_of_the_last_24_hours(client, db_session):
+    set_now(NOW)
+    add_users(db_session, 99, NOW - timedelta(hours=1))
+    add_users(db_session, 1, NOW - timedelta(hours=24) + timedelta(seconds=10))
+
+    response = start_demo(client)
+
+    assert response.status_code == 429
+    # Seconds until the oldest counted account is 24 hours old.
+    assert response.headers["Retry-After"] == "10"
+    assert db_session.scalar(select(func.count()).select_from(User)) == 100
+
+
+def test_accounts_older_than_24_hours_and_real_accounts_do_not_count(client, db_session):
+    set_now(NOW)
+    add_users(db_session, 99, NOW - timedelta(hours=1))
+    add_users(db_session, 1, NOW - timedelta(hours=24))
+    add_users(db_session, 5, NOW - timedelta(minutes=5), is_demo=False)
+
+    assert start_demo(client).status_code == 201
+
+
+def test_the_password_is_hashed_before_any_database_work(client, engine, monkeypatch):
+    # Waiting for an argon2 slot must not hold a connection or row locks (D52).
+    events = []
+    real_hash = auth.hash_password
+
+    def hash_and_note(password):
+        events.append("hash")
+        return real_hash(password)
+
+    def note_sql(*args):
+        events.append("sql")
+
+    monkeypatch.setattr(auth, "hash_password", hash_and_note)
+    event.listen(engine, "before_cursor_execute", note_sql)
+    try:
+        assert start_demo(client).status_code == 201
+    finally:
+        event.remove(engine, "before_cursor_execute", note_sql)
+
+    assert events[0] == "hash"
+    assert "sql" in events

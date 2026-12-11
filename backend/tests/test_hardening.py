@@ -179,6 +179,42 @@ def test_a_body_under_the_limit_is_read(client):
     assert register(client, password="a" * 60_000).status_code == 422
 
 
+BIG = b"a" * 70_000
+JSON_TYPE = {"Content-Type": "application/json"}
+
+
+@pytest.mark.parametrize(
+    "method, path, headers, content",
+    [
+        ("POST", "/api/auth/register", JSON_TYPE, BIG),  # a route that reads the body
+        ("POST", "/api/auth/register", JSON_TYPE, (b"a" * 10_000 for _ in range(10))),  # chunked
+        ("POST", "/api/auth/logout", JSON_TYPE, BIG),  # a route that never reads it
+        ("GET", "/api/health", {}, BIG),
+        ("POST", "/api/nope", JSON_TYPE, BIG),
+        ("POST", "/api/auth/register", {**JSON_TYPE, "X-FreeDay-CSRF": ""}, BIG),  # no CSRF
+    ],
+)
+def test_every_413_is_json_with_the_security_headers(client, method, path, headers, content):
+    if "X-FreeDay-CSRF" in headers:
+        del client.headers["X-FreeDay-CSRF"]
+        headers = JSON_TYPE
+
+    response = client.request(method, path, content=content, headers=headers)
+
+    assert response.status_code == 413
+    assert response.headers["content-type"] == "application/json"
+    assert isinstance(response.json()["detail"], str)
+    assert SECURITY_HEADERS.items() <= dict(response.headers).items()
+
+
+def test_a_413_on_a_page_address_is_json_too(site):
+    response = site.post("/some/page", content=BIG, headers={"X-FreeDay-CSRF": "1"})
+
+    assert response.status_code == 413
+    assert response.headers["content-type"] == "application/json"
+    assert SECURITY_HEADERS.items() <= dict(response.headers).items()
+
+
 # --- Static files and headers ---
 
 

@@ -1,10 +1,11 @@
+import math
 import secrets
 from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,6 +25,7 @@ from app.security import (
 
 COOKIE = "session"
 DEMO_LIFETIME = timedelta(days=7)
+DEMO_DAILY_TOTAL = 100
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 DbSession = Annotated[Session, Depends(get_session)]
@@ -105,6 +107,25 @@ def login(body: Login, request: Request, response: Response, db: DbSession) -> U
     return user
 
 
+def check_demo_total(db: Session, now: datetime) -> None:
+    """At most DEMO_DAILY_TOTAL demo accounts in any 24 hours, for everyone together (D52).
+
+    Counted in the database, not in memory: the free host restarts after every sleep.
+    Requests at the same moment can go one or two over; acceptable for a cost guard.
+    """
+    since = now - timedelta(hours=24)
+    count, oldest = db.execute(
+        select(func.count(), func.min(User.created_at)).where(User.is_demo, User.created_at > since)
+    ).one()
+    if count >= DEMO_DAILY_TOTAL:
+        wait = (oldest - since).total_seconds()
+        raise HTTPException(
+            429,
+            "Too many demo accounts today. Please try again later.",
+            headers={"Retry-After": str(max(1, math.ceil(wait)))},
+        )
+
+
 @router.post("/demo", status_code=201, response_model=UserOut)
 def demo(
     request: Request,
@@ -114,14 +135,16 @@ def demo(
 ) -> User:
     """A throwaway account with sample data, so visitors can look around without signing up."""
     ratelimit.check("10/hour", "demo", ratelimit.client_address(request))
-    ratelimit.check("100/day", "demo-total")
+    # Nobody knows this password, so the account can only be entered through this route.
+    # Hashed before any database work: waiting for an argon2 slot must not hold a connection.
+    password_hash = hash_password(secrets.token_urlsafe(32))
+    check_demo_total(db, now)
     # No scheduler (D13): old demo accounts are removed when a new one is made (D43).
     # The database cascades the delete to their rules, shipments and containers.
     db.execute(delete(User).where(User.is_demo, User.created_at < now - DEMO_LIFETIME))
     user = User(
         email=f"demo-{secrets.token_hex(8)}@demo.invalid",
-        # Nobody knows this password, so the account can only be entered through this route.
-        password_hash=hash_password(secrets.token_urlsafe(32)),
+        password_hash=password_hash,
         is_demo=True,
     )
     db.add(user)

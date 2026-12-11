@@ -304,6 +304,68 @@ test('a 401 from any request ends the session and shows the login page', async (
   expect(screen.queryByRole('heading', { name: 'Shipments' })).not.toBeInTheDocument()
 })
 
+test('a 401 in the middle of a session shows the login page without asking /me again', async () => {
+  // /me keeps saying "logged in": the 401 from another request alone must end the session.
+  const fetchMock = fakeApi({
+    ...loggedIn,
+    'GET /api/containers': () => Response.json([]),
+    'GET /api/rules': () => Response.json({ detail: 'Not logged in.' }, { status: 401 }),
+  })
+  renderAt('/')
+  await screen.findByRole('heading', { name: 'Dashboard' })
+  expect(screen.getByText(user.email)).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('link', { name: 'Rules' }))
+
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  expect(screen.queryByText(user.email)).not.toBeInTheDocument()
+  expect(screen.queryByText(/Loading/)).not.toBeInTheDocument()
+  // No request loop: the count stays put once the login page shows.
+  const calls = callsTo(fetchMock, 'GET', '/api/rules').length
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(callsTo(fetchMock, 'GET', '/api/rules')).toHaveLength(calls)
+  expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+})
+
+test('a server error that is not JSON says the server answered, not that it is unreachable', async () => {
+  fakeApi({
+    ...loggedIn,
+    'GET /api/containers': () => new Response('Internal Server Error', { status: 500 }),
+  })
+  renderAt('/')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The server answered with an error (500).',
+  )
+})
+
+test('a tier error names the tier and marks its input', async () => {
+  fakeApi({
+    ...loggedIn,
+    'GET /api/rules': () => Response.json([]),
+    'POST /api/rules': () =>
+      Response.json(
+        {
+          detail: [
+            { loc: ['body', 'tiers', 1, 'daily_rate'], msg: 'Input should be a valid decimal' },
+          ],
+        },
+        { status: 422 },
+      ),
+  })
+  renderAt('/rules')
+  await userEvent.type(await screen.findByLabelText('Free days'), '7')
+  await userEvent.type(screen.getByLabelText('Tier 1 rate'), '50')
+  await userEvent.click(screen.getByRole('button', { name: 'Add tier' }))
+  await userEvent.type(screen.getByLabelText('Tier 2 rate'), 'lots')
+  await userEvent.click(screen.getByRole('button', { name: 'Add rule' }))
+
+  expect(await screen.findByText('Tier 2: Input should be a valid decimal')).toBeInTheDocument()
+  expect(screen.getByLabelText('Tier 2 rate')).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByLabelText('Tier 1 rate')).not.toHaveAttribute('aria-invalid')
+  expect(screen.getByLabelText('Tier 2 from day')).not.toHaveAttribute('aria-invalid')
+})
+
 test('Try demo logs in without credentials and the banner says it is sample data', async () => {
   let session = false
   const demoUser = { id: 2, email: 'demo-1@demo.invalid', is_demo: true, can_extract: false }
