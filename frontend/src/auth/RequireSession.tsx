@@ -7,16 +7,21 @@ export default function RequireSession({ loggedIn }: { loggedIn: boolean }) {
 
   if (me.isPending) {
     return (
-      <p role="status" className="p-8">
-        Loading… the first load can take about a minute.
-      </p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8">
+        <div className="hazard h-1.5 w-32 animate-pulse" aria-hidden="true" />
+        <p role="status" className="muted">
+          Loading… the first load can take about a minute.
+        </p>
+      </div>
     )
   }
   if (me.isError) {
     return (
-      <div className="p-8">
-        <p role="alert">{me.error.message}</p>
-        <button className="mt-2 underline" onClick={() => me.refetch()}>
+      <div className="mx-auto max-w-md p-8">
+        <p role="alert" className="alert-error">
+          {me.error.message}
+        </p>
+        <button className="btn btn-primary mt-4" onClick={() => me.refetch()}>
           Try again
         </button>
       </div>

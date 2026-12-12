@@ -34,11 +34,11 @@ export default function Field({
     required,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': describedBy || undefined,
-    className: 'w-full rounded border border-gray-400 px-3 py-2',
+    className: 'input',
   }
   return (
     <div>
-      <label htmlFor={name} className="block font-medium">
+      <label htmlFor={name} className="label">
         {label}
       </label>
       {children ? (
@@ -49,12 +49,12 @@ export default function Field({
         <input {...common} {...input} type={type} onChange={(e) => onChange(e.target.value)} />
       )}
       {hint && (
-        <p id={`${name}-hint`} className="text-sm text-gray-600">
+        <p id={`${name}-hint`} className="muted mt-1">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${name}-error`} className="text-sm text-red-700">
+        <p id={`${name}-error`} className="mt-1 text-sm font-medium text-red-800">
           {error}
         </p>
       )}

@@ -49,8 +49,10 @@ function ShipmentForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3">
-      <FormError error={save.error} />
+    <form onSubmit={submit} noValidate className="card grid gap-4 sm:grid-cols-2">
+      <div className="sm:col-span-2 empty:hidden">
+        <FormError error={save.error} />
+      </div>
       <datalist id="ports">
         {ports.data?.map((p) => (
           <option key={p.code} value={p.code}>
@@ -120,14 +122,17 @@ function ShipmentForm({
         onChange={set('incoterm')}
         error={fields.incoterm}
       />
-      <button
-        type="submit"
-        disabled={save.isPending}
-        className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-60"
-      >
-        {save.isPending ? 'Saving…' : shipment ? 'Save shipment' : 'Create shipment'}
-      </button>
-      {save.isSuccess && shipment && <span role="status"> Saved.</span>}
+      <div className="flex items-center gap-3 sm:col-span-2">
+        <button type="submit" disabled={save.isPending} className="btn btn-primary">
+          {save.isPending ? 'Saving…' : shipment ? 'Save shipment' : 'Create shipment'}
+        </button>
+        {save.isSuccess && shipment && (
+          <span role="status" className="text-sm font-semibold text-emerald-800">
+            {' '}
+            Saved.
+          </span>
+        )}
+      </div>
     </form>
   )
 }
@@ -189,8 +194,10 @@ function ContainerForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3">
-      <FormError error={save.error} />
+    <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <div className="sm:col-span-2 empty:hidden">
+        <FormError error={save.error} />
+      </div>
       <Field
         name={`${prefix}number`}
         label="Container number"
@@ -232,16 +239,12 @@ function ContainerForm({
         error={fields.free_days_override}
         hint="Leave empty to use the rule's free days."
       />
-      <div className="flex gap-3">
-        <button
-          type="submit"
-          disabled={save.isPending}
-          className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-60"
-        >
+      <div className="flex items-center gap-4 sm:col-span-2">
+        <button type="submit" disabled={save.isPending} className="btn btn-primary">
           {save.isPending ? 'Saving…' : container ? 'Save container' : 'Add container'}
         </button>
         {container && (
-          <button type="button" className="underline" onClick={onDone}>
+          <button type="button" className="btn-link" onClick={onDone}>
             Cancel
           </button>
         )}
@@ -255,7 +258,7 @@ function ContainerItem({ container }: { container: Container }) {
   const remove = useWrite<void>('DELETE', () => `/containers/${container.id}`)
   if (editing) {
     return (
-      <li className="rounded border border-gray-300 p-3">
+      <li className="card">
         <ContainerForm
           shipmentId={container.shipment_id}
           container={container}
@@ -265,30 +268,34 @@ function ContainerItem({ container }: { container: Container }) {
     )
   }
   return (
-    <li className="rounded border border-gray-300 p-3">
-      <p className="font-mono font-semibold">{container.number}</p>
-      <p className="text-sm text-gray-700">
-        Discharged {container.discharge_date ?? 'missing'}; gate-out{' '}
-        {container.gate_out_date ?? 'not yet'}
-        {container.free_days_override !== null &&
-          `; override ${container.free_days_override} free days`}
-      </p>
-      <FormError error={remove.error} />
-      <div className="mt-2 flex gap-4">
+    <li className="card flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p className="font-mono text-lg font-semibold tracking-wider">{container.number}</p>
+        <p className="muted">
+          Discharged {container.discharge_date ?? 'missing'}; gate-out{' '}
+          {container.gate_out_date ?? 'not yet'}
+          {container.free_days_override !== null &&
+            `; override ${container.free_days_override} free days`}
+        </p>
+      </div>
+      <div className="flex gap-4">
         <button
-          className="underline"
+          className="btn-link"
           onClick={() => setEditing(true)}
           aria-label={`Edit ${container.number}`}
         >
           Edit
         </button>
         <button
-          className="underline"
+          className="btn-link"
           aria-label={`Delete ${container.number}`}
           onClick={() => window.confirm(`Delete container ${container.number}?`) && remove.mutate()}
         >
           Delete
         </button>
+      </div>
+      <div className="w-full empty:hidden">
+        <FormError error={remove.error} />
       </div>
     </li>
   )
@@ -299,14 +306,15 @@ function ShipmentDetailView({ shipment }: { shipment: ShipmentDetail }) {
   const remove = useWrite<void>('DELETE', () => `/shipments/${shipment.id}`)
   return (
     <>
-      <h1 className="mt-6 text-2xl font-semibold">
+      <p className="eyebrow mt-8">Shipment</p>
+      <h1 className="page-title mt-1">
         {shipment.carrier}, B/L {shipment.bl_number}
       </h1>
       {shipment.document_id !== null && (
-        <p className="mt-1 text-sm text-gray-700">
+        <p className="muted mt-2">
           From a reviewed B/L.{' '}
           <a
-            className="underline"
+            className="link"
             href={`/api/documents/${shipment.document_id}/file`}
             target="_blank"
             rel="noreferrer"
@@ -315,29 +323,31 @@ function ShipmentDetailView({ shipment }: { shipment: ShipmentDetail }) {
           </a>
         </p>
       )}
-      <section aria-labelledby="details" className="mt-4">
-        <h2 id="details" className="text-xl font-semibold">
+      <section aria-labelledby="details" className="mt-8 space-y-3">
+        <h2 id="details" className="section-title">
           Shipment details
         </h2>
         <ShipmentForm key={JSON.stringify(shipment)} shipment={shipment} />
       </section>
       <section aria-labelledby="containers" className="mt-8">
-        <h2 id="containers" className="text-xl font-semibold">
+        <h2 id="containers" className="section-title">
           Containers
         </h2>
-        {shipment.containers.length === 0 && <p>No containers yet.</p>}
-        <ul className="mt-2 space-y-3">
+        {shipment.containers.length === 0 && <p className="muted mt-2">No containers yet.</p>}
+        <ul className="mt-3 space-y-3">
           {shipment.containers.map((c) => (
             <ContainerItem key={c.id} container={c} />
           ))}
         </ul>
-        <h3 className="mt-4 font-semibold">Add a container</h3>
-        <ContainerForm shipmentId={shipment.id} />
+        <div className="card mt-4 border-dashed">
+          <h3 className="mb-3 text-xl font-bold">Add a container</h3>
+          <ContainerForm shipmentId={shipment.id} />
+        </div>
       </section>
-      <section className="mt-8">
+      <section className="mt-12 space-y-3 border-t border-rule pt-6">
         <FormError error={remove.error} />
         <button
-          className="rounded border border-red-700 px-3 py-2 text-red-700"
+          className="btn btn-danger"
           onClick={() =>
             window.confirm(
               `Delete this shipment and its ${shipment.containers.length} containers?`,
@@ -355,8 +365,9 @@ export function NewShipmentPage() {
   const navigate = useNavigate()
   return (
     <main>
-      <h1 className="mt-6 text-2xl font-semibold">New shipment</h1>
-      <p className="mb-3 text-gray-700">Add containers after saving.</p>
+      <p className="eyebrow mt-8">Manifest</p>
+      <h1 className="page-title mt-1">New shipment</h1>
+      <p className="lead mb-6">Add containers after saving.</p>
       <ShipmentForm onSaved={(id) => navigate(`/shipments/${id}`)} />
     </main>
   )
@@ -367,9 +378,13 @@ export function ShipmentPage() {
   const shipment = useShipment(id)
   return (
     <main>
-      {shipment.isPending && <p role="status">Loading…</p>}
+      {shipment.isPending && (
+        <p role="status" className="muted mt-8">
+          Loading…
+        </p>
+      )}
       {shipment.isError && (
-        <p role="alert">
+        <p role="alert" className="alert-error mt-8">
           {shipment.error instanceof ApiError && shipment.error.status === 404
             ? 'Shipment not found.'
             : shipment.error.message}

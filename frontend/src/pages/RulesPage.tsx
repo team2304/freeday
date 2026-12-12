@@ -103,12 +103,14 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
     }),
   ].filter(Boolean)
   return (
-    <form onSubmit={submit} noValidate className="space-y-3">
-      <FormError error={save.error} />
-      <p className="text-sm text-gray-700">
-        Leave carrier, port and equipment empty for your default rule. A port needs a carrier, and
-        equipment needs both.
-      </p>
+    <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-3">
+      <div className="space-y-3 sm:col-span-3">
+        <FormError error={save.error} />
+        <p className="muted">
+          Leave carrier, port and equipment empty for your default rule. A port needs a carrier, and
+          equipment needs both.
+        </p>
+      </div>
       <Field
         name={`${prefix}carrier`}
         label="Carrier"
@@ -158,10 +160,10 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
         required
       />
 
-      <fieldset className="space-y-2">
-        <legend className="font-medium">Daily rate per chargeable day</legend>
+      <fieldset className="mt-2 space-y-3 sm:col-span-3">
+        <legend className="eyebrow mb-2">Daily rate per chargeable day</legend>
         {draft.tiers.map((tier, index) => (
-          <div key={index} className="grid grid-cols-3 gap-2">
+          <div key={index} className="grid grid-cols-3 gap-3 border-l-2 border-signal/60 pl-3">
             <Field
               name={`${prefix}tier${index}-from`}
               label={`Tier ${index + 1} from day`}
@@ -190,18 +192,18 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
           </div>
         ))}
         {tierErrors.length > 0 && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm font-medium text-red-800">
             {tierErrors.join(' ')}
           </p>
         )}
         <div className="flex gap-4">
-          <button type="button" className="underline" onClick={addTier}>
+          <button type="button" className="btn-link" onClick={addTier}>
             Add tier
           </button>
           {draft.tiers.length > 1 && (
             <button
               type="button"
-              className="underline"
+              className="btn-link"
               onClick={() => setDraft({ ...draft, tiers: draft.tiers.slice(0, -1) })}
             >
               Remove last tier
@@ -210,16 +212,12 @@ function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
         </div>
       </fieldset>
 
-      <div className="flex gap-3">
-        <button
-          type="submit"
-          disabled={save.isPending}
-          className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-60"
-        >
+      <div className="flex items-center gap-4 sm:col-span-3">
+        <button type="submit" disabled={save.isPending} className="btn btn-primary">
           {save.isPending ? 'Saving…' : rule ? 'Save rule' : 'Add rule'}
         </button>
         {rule && (
-          <button type="button" className="underline" onClick={onDone}>
+          <button type="button" className="btn-link" onClick={onDone}>
             Cancel
           </button>
         )}
@@ -238,22 +236,30 @@ function RuleItem({ rule }: { rule: Rule }) {
   const remove = useWrite<void>('DELETE', () => `/rules/${rule.id}`)
   if (editing) {
     return (
-      <li className="rounded border border-gray-300 p-3">
+      <li className="card">
         <RuleForm rule={rule} onDone={() => setEditing(false)} />
       </li>
     )
   }
   const label = scopeText(rule)
   return (
-    <li className="rounded border border-gray-300 p-3">
-      <p className="font-semibold">{label}</p>
-      <p className="text-sm text-gray-700">
-        {rule.free_days} free days, counted from{' '}
-        {rule.count_from === 'discharge_day' ? 'the discharge day' : 'the day after discharge'}
-      </p>
-      <ul className="text-sm">
+    <li className="card">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-mono font-semibold tracking-wide">{label}</p>
+          <p className="muted mt-1">
+            {rule.free_days} free days, counted from{' '}
+            {rule.count_from === 'discharge_day' ? 'the discharge day' : 'the day after discharge'}
+          </p>
+        </div>
+        <p className="font-display text-4xl leading-none font-extrabold">
+          {rule.free_days}
+          <span className="eyebrow ml-1 align-middle">free days</span>
+        </p>
+      </div>
+      <ul className="mt-3 divide-y divide-rule border-y border-rule font-mono text-sm">
         {rule.tiers.map((t) => (
-          <li key={t.from_day}>
+          <li key={t.from_day} className="py-1.5">
             Day {t.from_day}
             {t.to_day === null ? ' onwards' : ` to ${t.to_day}`}: {t.daily_rate} {rule.currency} per
             day
@@ -261,16 +267,16 @@ function RuleItem({ rule }: { rule: Rule }) {
         ))}
       </ul>
       <FormError error={remove.error} />
-      <div className="mt-2 flex gap-4">
+      <div className="mt-3 flex gap-4">
         <button
-          className="underline"
+          className="btn-link"
           aria-label={`Edit rule ${label}`}
           onClick={() => setEditing(true)}
         >
           Edit
         </button>
         <button
-          className="underline"
+          className="btn-link"
           aria-label={`Delete rule ${label}`}
           onClick={() => window.confirm(`Delete the rule "${label}"?`) && remove.mutate()}
         >
@@ -285,22 +291,33 @@ export default function RulesPage() {
   const rules = useRules()
   return (
     <main>
-      <h1 className="mt-6 text-2xl font-semibold">Free-time rules</h1>
-      <p className="text-gray-700">
+      <p className="eyebrow mt-8">Tariff</p>
+      <h1 className="page-title mt-1">Free-time rules</h1>
+      <p className="lead">
         Free days and daily rates come from your carrier's tariff or contract. The most specific
         rule wins: carrier, port and equipment, then carrier and port, then carrier, then your
         default. Sample values here are yours to enter; nothing is guessed.
       </p>
-      {rules.isPending && <p role="status">Loading…</p>}
-      {rules.isError && <p role="alert">{rules.error.message}</p>}
-      {rules.data?.length === 0 && <p className="mt-4">No rules yet.</p>}
-      <ul className="mt-4 space-y-3">
+      {rules.isPending && (
+        <p role="status" className="muted mt-6">
+          Loading…
+        </p>
+      )}
+      {rules.isError && (
+        <p role="alert" className="alert-error mt-6">
+          {rules.error.message}
+        </p>
+      )}
+      {rules.data?.length === 0 && <p className="card mt-6 border-dashed">No rules yet.</p>}
+      <ul className="mt-6 space-y-3">
         {rules.data?.map((rule) => (
           <RuleItem key={rule.id} rule={rule} />
         ))}
       </ul>
-      <h2 className="mt-8 text-xl font-semibold">Add a rule</h2>
-      <RuleForm onDone={() => undefined} />
+      <section className="card mt-10 border-dashed">
+        <h2 className="section-title mb-3">Add a rule</h2>
+        <RuleForm onDone={() => undefined} />
+      </section>
     </main>
   )
 }

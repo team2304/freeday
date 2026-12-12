@@ -11,6 +11,7 @@ import {
 } from '../api/extraction'
 import Field from '../components/Field'
 import FormError from '../components/FormError'
+import { JOB_STYLE } from '../components/status'
 
 const SHIPMENT_FIELDS = [
   ['carrier', 'Carrier'],
@@ -86,26 +87,26 @@ function Review({ job }: { job: Job }) {
 
   const pdf = `/api/documents/${job.document_id}/file`
   return (
-    <div className="mt-4 grid gap-6 sm:grid-cols-2">
-      <section aria-label="Document">
-        <a className="underline" href={pdf} target="_blank" rel="noreferrer">
+    <div className="mt-6 grid gap-8 sm:grid-cols-2">
+      <section aria-label="Document" className="sm:sticky sm:top-4 sm:self-start">
+        <a className="btn-link" href={pdf} target="_blank" rel="noreferrer">
           Open the PDF
         </a>
         <iframe
           title="Uploaded B/L"
           src={pdf}
-          className="mt-2 hidden h-[70vh] w-full rounded border border-gray-300 sm:block"
+          className="mt-3 hidden h-[75vh] w-full rounded-sm border border-rule bg-white shadow-[6px_6px_0_var(--color-rule)] sm:block"
         />
       </section>
-      <form onSubmit={submit} noValidate className="space-y-3">
-        <p className="text-sm text-gray-700">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <p className="muted">
           Read by {job.model} ({job.prompt_version}). Check every field against the PDF: nothing is
           saved until you confirm.
         </p>
         {job.warnings && job.warnings.length > 0 && (
-          <div role="status" className="rounded border border-amber-700 bg-amber-50 p-2">
+          <div role="status" className="alert-warn">
             <p className="font-semibold">Please check:</p>
-            <ul className="list-disc pl-5">
+            <ul className="mt-1 list-disc pl-5 text-sm">
               {job.warnings.map((w) => (
                 <li key={w.field + w.message}>
                   {w.field}: {w.message}
@@ -127,11 +128,11 @@ function Review({ job }: { job: Job }) {
             required={name === 'carrier' || name === 'bl_number'}
           />
         ))}
-        <h2 className="text-lg font-semibold">Containers</h2>
-        {draft.containers.length === 0 && <p>No containers.</p>}
+        <h2 className="section-title pt-4">Containers</h2>
+        {draft.containers.length === 0 && <p className="muted">No containers.</p>}
         {draft.containers.map((c, i) => (
-          <fieldset key={i} className="space-y-2 rounded border border-gray-300 p-3">
-            <legend className="px-1">Container {i + 1}</legend>
+          <fieldset key={i} className="card space-y-3">
+            <legend className="eyebrow bg-paper px-2">Container {i + 1}</legend>
             <Field
               name={`c${i}-number`}
               label="Container number"
@@ -159,7 +160,7 @@ function Review({ job }: { job: Job }) {
             />
             <button
               type="button"
-              className="underline"
+              className="btn-link"
               onClick={() =>
                 setDraft({ ...draft, containers: draft.containers.filter((_, j) => j !== i) })
               }
@@ -170,7 +171,7 @@ function Review({ job }: { job: Job }) {
         ))}
         <button
           type="button"
-          className="underline"
+          className="btn-link"
           onClick={() =>
             setDraft({
               ...draft,
@@ -180,12 +181,8 @@ function Review({ job }: { job: Job }) {
         >
           Add a container
         </button>
-        <div>
-          <button
-            type="submit"
-            disabled={confirm.isPending}
-            className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-60"
-          >
+        <div className="border-t border-rule pt-4">
+          <button type="submit" disabled={confirm.isPending} className="btn btn-primary">
             {confirm.isPending ? 'Saving…' : 'Confirm and create shipment'}
           </button>
         </div>
@@ -198,18 +195,20 @@ function Failed({ job }: { job: Job }) {
   const retry = useRetry(job.id)
   const navigate = useNavigate()
   return (
-    <div className="mt-4 space-y-3">
-      <p role="alert">{job.message}</p>
+    <div className="mt-6 max-w-xl space-y-4">
+      <p role="alert" className="alert-error">
+        {job.message}
+      </p>
       <FormError error={retry.error} />
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-3">
         <button
-          className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-60"
+          className="btn btn-primary"
           disabled={retry.isPending}
           onClick={() => retry.mutate(undefined, { onSuccess: (j) => navigate(`/jobs/${j.id}`) })}
         >
           Try again
         </button>
-        <Link className="rounded border border-gray-500 px-3 py-2" to="/shipments/new">
+        <Link className="btn btn-secondary" to="/shipments/new">
           Enter by hand
         </Link>
       </div>
@@ -222,10 +221,15 @@ export default function JobPage() {
   const job = useJob(id)
   return (
     <main>
-      <h1 className="mt-6 text-2xl font-semibold">Review extraction</h1>
-      {job.isPending && <p role="status">Loading…</p>}
+      <p className="eyebrow mt-8">Bill of Lading</p>
+      <h1 className="page-title mt-1">Review extraction</h1>
+      {job.isPending && (
+        <p role="status" className="muted mt-6">
+          Loading…
+        </p>
+      )}
       {job.isError && (
-        <p role="alert">
+        <p role="alert" className="alert-error mt-6">
           {job.error instanceof ApiError && job.error.status === 404
             ? 'Not found.'
             : job.error.message}
@@ -233,13 +237,18 @@ export default function JobPage() {
       )}
       {job.data && (
         <>
-          <p role="status">Status: {STATUS_WORDS[job.data.status]}</p>
+          <p
+            role="status"
+            className={`mt-4 inline-block rounded-sm border px-3 py-1 text-xs font-bold tracking-wider uppercase ${JOB_STYLE[job.data.status]}`}
+          >
+            Status: {STATUS_WORDS[job.data.status]}
+          </p>
           {job.data.status === 'needs_review' && <Review key={job.data.id} job={job.data} />}
           {job.data.status === 'failed' && <Failed job={job.data} />}
           {job.data.status === 'confirmed' && (
-            <p className="mt-4">
+            <p className="card mt-6">
               This B/L is confirmed.{' '}
-              <Link className="underline" to="/shipments">
+              <Link className="link" to="/shipments">
                 See shipments
               </Link>
             </p>

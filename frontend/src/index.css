@@ -1,1 +1,112 @@
+@import '@fontsource-variable/big-shoulders';
+@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 @import 'tailwindcss';
+
+/*
+  "Cargo manifest" theme: paper like a printed Bill of Lading, navy ink,
+  one safety-orange accent, container numbers and dates in monospace,
+  condensed headings like port signage. Fonts are self-hosted (Fontsource).
+*/
+@theme {
+  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-display: 'Big Shoulders Variable', 'IBM Plex Sans Variable', sans-serif;
+
+  --color-paper: #f2eee4;
+  --color-sheet: #fbf9f4;
+  --color-rule: #d6cdb9;
+  --color-ink: #12233b;
+  --color-ink-soft: #4a5466;
+  --color-harbor: #1d3a5f;
+  --color-signal: #e8590c;
+  --color-signal-ink: #b43d00;
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable; /* no sideways jump between short and long pages */
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-wide uppercase;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-signal;
+  }
+}
+
+@layer components {
+  .page-title {
+    @apply mt-8 text-4xl leading-none font-extrabold sm:text-5xl;
+  }
+  .section-title {
+    @apply text-2xl font-bold;
+  }
+  .eyebrow {
+    @apply font-mono text-xs tracking-[0.18em] text-ink-soft uppercase;
+  }
+  .lead {
+    @apply mt-2 max-w-2xl text-ink-soft;
+  }
+  .muted {
+    @apply text-sm text-ink-soft;
+  }
+
+  .card {
+    @apply rounded-sm border border-rule bg-sheet p-4;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm border px-4 py-2 text-sm font-semibold tracking-wide uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply border-ink bg-ink text-paper hover:border-harbor hover:bg-harbor;
+  }
+  .btn-secondary {
+    @apply border-ink bg-transparent text-ink hover:bg-ink hover:text-paper;
+  }
+  .btn-danger {
+    @apply border-red-800 bg-transparent text-red-800 hover:bg-red-800 hover:text-white;
+  }
+  .btn-link {
+    @apply text-sm font-semibold text-harbor underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-ink;
+  }
+  .link {
+    @apply text-harbor underline decoration-signal/60 decoration-2 underline-offset-4 hover:text-signal-ink hover:decoration-signal;
+  }
+
+  .label {
+    @apply mb-1 block text-sm font-semibold;
+  }
+  .input {
+    @apply w-full rounded-sm border border-ink-soft/50 bg-white px-3 py-2 text-ink shadow-[inset_0_1px_0_rgb(0_0_0/0.04)] transition-colors placeholder:text-ink-soft/60 hover:border-ink focus:border-ink;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-red-700 bg-red-50;
+  }
+
+  .alert-error {
+    @apply rounded-sm border-l-4 border-red-700 bg-red-50 p-3 text-red-900;
+  }
+  .alert-warn {
+    @apply rounded-sm border-l-4 border-amber-600 bg-amber-50 p-3 text-amber-950;
+  }
+  .alert-info {
+    @apply rounded-sm border-l-4 border-signal bg-sheet p-3;
+  }
+
+  /* The hazard stripe used as a brand accent. */
+  .hazard {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-signal) 0 10px,
+      var(--color-ink) 10px 20px
+    );
+  }
+}
