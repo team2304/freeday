@@ -5,9 +5,11 @@ import hashlib
 from datetime import datetime
 from functools import partial
 from pathlib import Path
+from typing import Annotated
 
 import anyio.from_thread
 from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -15,9 +17,12 @@ from starlette.datastructures import UploadFile
 
 from app import caps, jobs, pdfcheck, ratelimit
 from app.auth import CurrentUser, DbSession
-from app.common import Output, check_id, invalid, not_found
+from app.common import Input, Now, Output, check_id, invalid, not_found
 from app.extraction import error_message, extraction_available
-from app.models import Document, ExtractionJob, User
+from app.extraction.schema import MAX_CONTAINERS
+from app.fields import ContainerNumber, Day, EquipmentType
+from app.models import Container, Document, ExtractionJob, Shipment, User
+from app.shipments import DUPLICATE_CONTAINER, DUPLICATE_SHIPMENT, ShipmentCreate
 
 router = APIRouter(tags=["documents"])
 
@@ -258,6 +263,83 @@ def read_job(job_id: int, user: CurrentUser, db: DbSession):
         result = job.extraction
         out.model, out.prompt_version = result.model, result.prompt_version
         out.fields, out.warnings = result.raw, result.warnings
+    return out
+
+
+class ConfirmContainer(Input):
+    number: ContainerNumber
+    iso_type: EquipmentType | None = None
+    discharge_date: Day | None = None
+
+
+class ConfirmBody(ShipmentCreate):
+    """The fields as the person reviewed them. The extraction itself is never copied (D4)."""
+
+    containers: Annotated[list[ConfirmContainer], Field(max_length=MAX_CONTAINERS)] = []
+
+
+class ConfirmOut(Output):
+    shipment_id: int
+
+
+def get_job_for_update(db: Session, user: User, job_id: int) -> ExtractionJob:
+    """Locks the job row: two confirms (or retries) at the same moment run one at a time."""
+    check_id(job_id)
+    job = db.scalar(
+        select(ExtractionJob)
+        .join(ExtractionJob.document)
+        .where(ExtractionJob.id == job_id, Document.owner_id == user.id)
+        .with_for_update(of=ExtractionJob)
+    )
+    if job is None:
+        raise not_found()
+    return job
+
+
+@router.post("/jobs/{job_id}/confirm", status_code=201, response_model=ConfirmOut)
+def confirm_job(job_id: int, body: ConfirmBody, user: CurrentUser, db: DbSession, now: Now):
+    """Reviewed fields become a shipment and its containers, in one transaction."""
+    job = get_job_for_update(db, user, job_id)
+    if job.status != "needs_review" or job.extraction is None:
+        raise HTTPException(409, "Only an extraction waiting for review can be confirmed.")
+    caps.check_shipments(db, user)
+    if body.containers:
+        caps.check_containers(db, user, adding=len(body.containers))
+    numbers = [c.number for c in body.containers]
+    if len(set(numbers)) != len(numbers):
+        raise HTTPException(409, DUPLICATE_CONTAINER)
+
+    shipment = Shipment(
+        owner_id=user.id,
+        **body.model_dump(exclude={"containers"}),
+        containers=[Container(**c.model_dump()) for c in body.containers],
+    )
+    db.add(shipment)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, DUPLICATE_SHIPMENT) from None
+    job.document.shipment_id = shipment.id
+    job.extraction.confirmed_at = now
+    job.status, job.finished_at = "confirmed", now
+    shipment_id = shipment.id
+    db.commit()
+    return ConfirmOut(shipment_id=shipment_id)
+
+
+@router.post("/jobs/{job_id}/retry", status_code=201, response_model=JobOut)
+def retry_job(job_id: int, user: CurrentUser, db: DbSession):
+    """A manual retry is a new job for the same document (D56)."""
+    job = get_job_for_update(db, user, job_id)
+    if job.status != "failed":
+        raise HTTPException(409, "Only a failed extraction can be tried again.")
+    new_job = ExtractionJob(document_id=job.document_id, status="queued", attempts=0)
+    db.add(new_job)
+    db.flush()
+    out = JobOut.model_validate(new_job)
+    db.commit()
+    jobs.enqueue(out.id)  # only after the commit (D55)
     return out
 
 

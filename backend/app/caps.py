@@ -26,9 +26,10 @@ def check_shipments(db: Session, user: User) -> None:
     _check(db, count, MAX_SHIPMENTS, "shipments")
 
 
-def check_containers(db: Session, user: User) -> None:
+def check_containers(db: Session, user: User, adding: int = 1) -> None:
+    """`adding` is how many are about to be created (a confirmed B/L brings several)."""
     count = (
-        select(func.count())
+        select(func.count() + (adding - 1))
         .select_from(Container)
         .join(Container.shipment)
         .where(Shipment.owner_id == user.id)

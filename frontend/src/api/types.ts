@@ -50,7 +50,7 @@ export type Shipment = {
   incoterm: string | null
 }
 
-export type ShipmentDetail = Shipment & { containers: Container[] }
+export type ShipmentDetail = Shipment & { containers: Container[]; document_id: number | null }
 
 export type Tier = { from_day: number; to_day: number | null; daily_rate: string }
 

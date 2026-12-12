@@ -302,6 +302,19 @@ function ShipmentDetailView({ shipment }: { shipment: ShipmentDetail }) {
       <h1 className="mt-6 text-2xl font-semibold">
         {shipment.carrier}, B/L {shipment.bl_number}
       </h1>
+      {shipment.document_id !== null && (
+        <p className="mt-1 text-sm text-gray-700">
+          From a reviewed B/L.{' '}
+          <a
+            className="underline"
+            href={`/api/documents/${shipment.document_id}/file`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open the PDF
+          </a>
+        </p>
+      )}
       <section aria-labelledby="details" className="mt-4">
         <h2 id="details" className="text-xl font-semibold">
           Shipment details

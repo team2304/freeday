@@ -3,7 +3,7 @@
 from datetime import date, datetime
 
 from fastapi import APIRouter
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import caps
@@ -21,7 +21,7 @@ from app.fields import (
     PortCode,
     text,
 )
-from app.models import Container, Port, Shipment, User
+from app.models import Container, Document, Port, Shipment, User
 
 router = APIRouter(tags=["shipments"])
 
@@ -85,6 +85,7 @@ class ShipmentSummary(Output):
 
 class ShipmentOut(ShipmentSummary):
     containers: list[ContainerOut]
+    document_id: int | None = None  # the reviewed B/L it came from (D59); None if typed in
 
 
 def get_shipment(db: Session, user: User, shipment_id: int) -> Shipment:
@@ -157,7 +158,13 @@ def create_shipment(body: ShipmentCreate, user: CurrentUser, db: DbSession):
 
 @router.get("/shipments/{shipment_id}", response_model=ShipmentOut)
 def read_shipment(shipment_id: int, user: CurrentUser, db: DbSession):
-    return get_shipment(db, user, shipment_id)
+    out = ShipmentOut.model_validate(get_shipment(db, user, shipment_id))
+    out.document_id = db.scalar(
+        select(func.min(Document.id)).where(
+            Document.shipment_id == shipment_id, Document.owner_id == user.id
+        )
+    )
+    return out
 
 
 @router.patch("/shipments/{shipment_id}", response_model=ShipmentOut)

@@ -21,6 +21,9 @@ export default function Layout() {
           <NavLink to="/rules" className={link}>
             Rules
           </NavLink>
+          <NavLink to="/documents" className={link}>
+            Documents
+          </NavLink>
         </nav>
         <div className="flex flex-wrap items-center gap-3">
           <span>{me.data?.email}</span>

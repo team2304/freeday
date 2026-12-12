@@ -47,14 +47,16 @@ export async function api<T>(
   const headers: Record<string, string> = {}
   // The server rejects state-changing requests without this header (CSRF protection).
   if (method !== 'GET') headers['X-FreeDay-CSRF'] = '1'
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // A file upload goes as multipart form data: the browser sets that Content-Type itself.
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, UNREACHABLE)

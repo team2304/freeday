@@ -88,6 +88,7 @@ def test_create_list_read_update_delete_a_shipment(alice, db_session):
         "eta": "2026-05-01",
         "incoterm": "FOB",
         "containers": [],
+        "document_id": None,
     }
     url = f"/api/shipments/{created['id']}"
     assert [item["id"] for item in alice.get("/api/shipments").json()] == [created["id"]]

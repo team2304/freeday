@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-12 (task 3.3 built)
+Updated: 2026-12-12 (task 3.4 built)
 
 ## Done
 - Planning: SPEC, PLAN, DECISIONS.
@@ -30,6 +30,12 @@ Updated: 2026-12-12 (task 3.3 built)
   - Eval: container numbers score found / (expected + invented) with counts, so invented and repeated numbers lower it; fake is now 27/29 (bl-2 3/5).
   - Tests that the real `genai.Client` gets the 60 s timeout and 1 attempt (checked by removing `http_options`: the test fails), and that the client is built once.
   - Checked live (uvicorn, `INVITE_CODES` set in the shell): 403 before the invite, wrong code 400, right code 200; the three samples 202, the same file again `duplicate: true`; the list newest first without bytes; the file served inline as `document.pdf`, `private, no-store`, bytes identical; 3 MiB body 413 JSON; a 2 MiB + 1 byte file 413 "The file is larger than 2 MB."; a PNG named `.pdf` 422; two files 400; samples without login 200, traversal and `.json` 404. Server peak working set 155 MB.
+
+- 3.4 Upload, status and review screens. Review: pending (built fast for a submission deadline).
+  - Backend: POST `/api/jobs/{id}/confirm` (only from needs_review, row locked `FOR UPDATE`; shipment, containers, `documents.shipment_id`, `extractions.confirmed_at`, job confirmed with finished_at in one transaction; duplicate shipment or container 409 and nothing changes; shipment and container caps, the container cap counts the new rows; at most 20 containers). POST `/api/jobs/{id}/retry` (only failed, new queued job for the same document, enqueued after commit). GET `/api/shipments/{id}` has `document_id`. 21 tests in `tests/test_confirm.py`; backend 613 passed.
+  - Frontend: `/documents` (upload, sample links, my documents with status in words, invite redeem when not invited), `/jobs/:id` (polls every 2 s while queued or processing; PDF iframe beside editable fields, hidden under 640 px with an "Open the PDF" link; warnings in a list and beside each field; add and remove containers; optional discharge date; failed shows the message, Try again and Enter by hand). Shipment page says "From a reviewed B/L" with a PDF link. 5 Vitest tests; 32 pass; lint and build green.
+  - Checked live (uvicorn 8077, Celery worker, dev_redis, fake provider): register, invite 200, bl-2 upload 202, job reached needs_review with the planted warning; confirm with the planted number 422, corrected 201, again 409; shipment has document_id and 4 containers; dashboard lists them; job confirmed.
+  - Not done: browser walkthrough at 1280 and 375 px; the confirmed state links to the shipments list, not the shipment itself (the job has no shipment_id).
 
 ## Review of 2.7, 3.1, 3.2, 3.3 (2026-12-12, four read-only reviewers, own databases and ports)
 All Common-block checks green in each (564 backend tests, alembic check, npm lint, 27 tests, build).
@@ -64,10 +70,10 @@ Confirmed defects:
 - The child's 256 MB address-space limit (pp/pdfcheck.py) only applies on Linux and was never run there; check on Render that a normal upload still works.
 
 ## In progress
-- Nothing. Next builder task: 3.4.
+- Nothing. Next builder task: 3.5.
 
 ## Next
-A review of 3.1b. Then in order with the Common block and a Review subagent after each (PROMPTS.md): 3.4, 3.5.
+Reviews of 3.1b and 3.4, and a browser walkthrough of 3.4. Then 3.5.
 Ideas from 3.3: the Interactions error classes are imported from `google.genai._interactions` (underscore name, but the SDK's own compat layer documents it as the place for them); recheck on an SDK upgrade. Gemini's free tier may use uploaded content to improve Google's models (the 3.4 upload text says so).
 Ideas from 3.2: an upload with Redis down waits for Celery's publish (10.8 s in the drill; a bare `enqueue` measured about 4 s whether publish retries are on, 1 or off, which matches the 4 s `broker_connection_timeout` and the slow refused connect on Windows; on Linux a refused connect fails at once). If it matters on Render, lower `broker_connection_timeout` or send after the response. A job whose id was lost while the worker keeps running is only re-sent at the next worker start (D55 as written). With `EXTRACTION_PROVIDER=gemini` before 3.3, every job fails as `internal`. Then 3.3b when a Gemini key exists, and 1.6b after the user deploys.
 Ideas kept for M4: login holds a database connection while waiting for an argon2 slot (on a slow host 40 logins could time out the pool); dashboard wording ("-6" days left reads badly, "Date used" could say "Today at the port", cards that need a rule or a date could link to the fix); field messages are raw Pydantic text.
