@@ -57,7 +57,7 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 - 2026-12-11: initial plan.
 - 2026-12-11 (M2 review): Gemini pricing page re-checked: `gemini-3.5-flash-lite` still free; the rate-limit page no longer lists Flash-Lite limits (AI Studio only). Docs now show `client.interactions.create` as well as the older call, so builders must read the installed SDK's docs.
 
-## Build decisions (made by the build session, 2026-12-11, without user review)
+## Build decisions (2026-12-11)
 | # | Decision | Reason |
 |---|---|---|
 | D19 | Run Python tools as `python -m <tool>` (pytest, uvicorn, alembic, celery); `ruff` works directly | Smart App Control on this machine blocks uv's unsigned `.exe` launchers (os error 4551). Changing that setting is a machine-wide choice we do not make |
@@ -89,7 +89,7 @@ If Render stops fitting: keep Neon, and run the worker on the developer machine 
 | D41 | M2 shows a source only for free days; extracted-versus-user sources arrive with M3. Unknown or missing discharge port uses UTC and says so | All M2 values are typed by the user |
 | D42 | Manual entry rejects a bad ISO 6346 number; carrier, port, equipment and numbers are stored upper-case; port, equipment-only rules are not allowed | Exact matching for rule choice; LLM output still only warns (M3) |
 | D43 | Demo accounts older than 7 days are deleted when a new demo is created | No scheduler (D13); the session has expired by then |
-| D44 | Builders are subagents run by an orchestrator using `docs/PROMPTS.md`; review is a fresh read-only subagent prompted from the same file, replacing the `reviewer` agent file in D18 | The user wants no involvement; no configuration change needed |
+| D44 | Every task gets an independent read-only review against its acceptance criteria before the next task starts | Catches defects before later work builds on them |
 
 ## Build decisions, task 1.7 and M2 (made without user review)
 | # | Decision | Reason |

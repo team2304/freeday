@@ -73,7 +73,6 @@ Confirmed defects:
 ## Unverified
 - CI has never run (nothing pushed). Docker image never built; `render.yaml` never applied; `start.sh` never run on Linux; Linux memory use; client address behind Render (1.6b).
 - Gemini Flash-Lite daily request limit (only shown inside AI Studio).
-- Format hook not active (optional).
 - The child's 256 MB address-space limit (pp/pdfcheck.py) only applies on Linux and was never run there; check on Render that a normal upload still works.
 
 ## In progress

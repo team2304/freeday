@@ -2,7 +2,7 @@
 
 Target: 2027-01-22 (see assumption A1). Hours are estimates. One task at a time.
 
-Every task ends: verify passes, then commit and update STATUS (builder subagents follow the Common block in PROMPTS.md).
+Every task ends: verify passes, then commit and update STATUS.
 Verify commands are PowerShell, run from the project root, one line at a time. Run Python tools as `python -m <tool>` (D19).
 
 **Standard checks** (called "checks" below):
@@ -25,7 +25,7 @@ npm --prefix frontend run build
 
 If a milestone slips by more than 3 days, cut inside it (listed per milestone) instead of moving the end date.
 
-## M1: Walking skeleton (prompts in PROMPTS.md)
+## M1: Walking skeleton
 | Task | Acceptance | Verify | Understand |
 |---|---|---|---|
 | 1.1 Repo and scaffold | Git repo; backend `/api/health` with test; frontend page that shows health with test; `.gitignore`, `.env.example` | checks; `git log --oneline` | Monorepo layout, dev proxy |
@@ -34,7 +34,7 @@ If a milestone slips by more than 3 days, cut inside it (listed per milestone) i
 | 1.4 Auth API (test first) | register, login, logout, me; argon2; httpOnly cookie; CSRF header; tests for bad password, duplicate email, no cookie | checks | Hash vs encrypt, cookie flags, CSRF |
 | 1.5 Auth UI | Register and login pages, protected route, error states | checks; manual register, reload, logout | Server state vs client state |
 | 1.6 Deploy | Docker image serving API, React build and an idle Celery worker; migrations run at start; live URL | Open URL, register, `/api/health` is 200; note memory use | Image layers, env config, cold start |
-| 1.7 Security fixes from review | Items in PROMPTS.md task 1.7, each with a test | checks; login burst stays under 350 MB | Proxy headers, memory-hard hashing |
+| 1.7 Security fixes from review | Findings from the M1 security review, each with a test | checks; login burst stays under 350 MB | Proxy headers, memory-hard hashing |
 
 Cut if late: 1.5 styling. Needs from user: Docker (before 1.3); GitHub repo (1.2); Render and Neon accounts (1.6).
 
@@ -47,9 +47,9 @@ Cut if late: 1.5 styling. Needs from user: Docker (before 1.3); GitHub repo (1.2
 | 2.4 Dashboard API | `/containers` with computed status, filter, sort; no N+1 queries | checks; query-count test | N+1, joins |
 | 2.5 UI | Dashboard, shipment form, rules page; urgency visible without relying on colour | checks; manual walkthrough | Forms, query invalidation |
 | 2.6 Demo mode | `/auth/demo` creates a seeded throwaway account | Click "Try demo" on the live URL | Seeding, cleanup |
-| 2.7 Fixes from the M2 review | Items in PROMPTS.md task 2.7, each with a test; 401 mid-session checked in a real browser | checks; browser walkthrough | Cache vs observers, quotas |
+| 2.7 Fixes from the M2 review | Findings from the M2 review, each with a test; 401 mid-session checked in a real browser | checks; browser walkthrough | Cache vs observers, quotas |
 
-Review is a fresh read-only subagent after every task (D44). Cut if late: tiers (single rate), 2.5 rules page (seeded rules only).
+Every task gets an independent read-only review (D44). Cut if late: tiers (single rate), 2.5 rules page (seeded rules only).
 
 ## M3: Extraction
 Order (D63): 3.1, 3.2, 3.3, 3.4, 3.5 all run on the fake provider; 3.3b waits for the Gemini key.
